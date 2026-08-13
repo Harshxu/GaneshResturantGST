@@ -1,0 +1,1161 @@
+/* ============================================================
+   GANESH BHOJANALAY — BILLING SYSTEM
+   Frontend Application Logic  |  version 1.0
+   ============================================================ */
+
+'use strict';
+
+const API = '/api';   // Same-origin since backend serves frontend
+
+// ===== GLOBAL STATE =====
+let dishes        = [];   // All active dishes from DB
+let tables        = [];   // All active tables from DB
+let activeOrders  = {};   // { tableId: orderObject }
+let currentTableId    = null;
+let currentTableName  = null;
+let currentOrderItems = [];   // Live editing items for open modal
+let currentCatFilter  = 'All';
+let reportData        = [];   // Loaded report records
+
+// ===== AUTH GUARD =====
+if (sessionStorage.getItem('isLoggedIn') !== 'true') {
+  window.location.href = 'login.html';
+}
+
+// ============================================================
+//   INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  startClock();
+  initTabs();
+  initOrderModal();
+  initBillModal();
+  initDishForm();
+  initReports();
+  initSettings();
+
+  // Initial data load
+  loadTables().then(() => loadActiveOrders());
+  loadDishes();
+});
+
+// ============================================================
+//   CLOCK
+// ============================================================
+function startClock() {
+  const el = document.getElementById('liveClock');
+  if (!el) return;
+  const update = () => {
+    const now = new Date();
+    el.textContent = now.toLocaleString('en-IN', {
+      weekday: 'short', day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+    });
+  };
+  update();
+  setInterval(update, 1000);
+}
+
+// ============================================================
+//   TABS
+// ============================================================
+function initTabs() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+    b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false');
+  });
+  document.querySelectorAll('.tab-content').forEach(s => {
+    s.classList.toggle('active', s.id === `section-${tab}`);
+  });
+  if (tab === 'billing')  { loadTables().then(() => loadActiveOrders()); }
+  if (tab === 'dishes')   { loadDishes(); }
+  if (tab === 'settings') { loadTablesList(); }
+}
+
+// ============================================================
+//   API HELPER
+// ============================================================
+async function callAPI(method, endpoint, body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API}${endpoint}`, opts);
+  const json = await res.json();
+  if (!res.ok) throw new Error(json ? (json.error || `HTTP ${res.status}`) : `HTTP ${res.status}`);
+  return json;
+}
+
+// ============================================================
+//   TOAST
+// ============================================================
+let _toastTimer;
+function showToast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `toast show ${type}`;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+// ============================================================
+//   BILLING TAB
+// ============================================================
+
+async function loadTables() {
+  try {
+    const res = await callAPI('GET', '/settings');
+    tables = Array.isArray(res) ? res : [];
+    renderTableCards();
+  } catch (e) {
+    showToast('Could not load tables: ' + (e?.message || e), 'error');
+  }
+}
+
+async function loadActiveOrders() {
+  try {
+    const orders = await callAPI('GET', '/billing');
+    activeOrders = {};
+    if (Array.isArray(orders)) {
+      orders.forEach(o => {
+        if (o && o.tableId) activeOrders[o.tableId] = o;
+      });
+    }
+    renderTableCards();
+  } catch (e) {
+    console.error('loadActiveOrders:', e);
+  }
+}
+
+function renderTableCards() {
+  const grid = document.getElementById('tablesGrid');
+  const loader = document.getElementById('tablesLoading');
+  if (loader) loader.style.display = 'none';
+  if (!grid) return;
+
+  if (tables.length === 0) {
+    grid.innerHTML = `
+      <div class="loading-state" style="grid-column:1/-1">
+        <div style="font-size:3rem;margin-bottom:14px;">🪑</div>
+        <p>No tables yet — go to <strong>Settings</strong> to add tables.</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = tables.map(t => {
+    if (!t || !t.tableId) return '';
+    const order     = activeOrders ? activeOrders[t.tableId] : null;
+    const items     = (order && Array.isArray(order.items)) ? order.items : [];
+    const occupied  = items.length > 0;
+    const amount    = occupied ? items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0) : 0;
+    const itemCount = occupied ? items.reduce((s, i) => s + (Number(i.qty) || 0), 0) : 0;
+
+    return `
+      <div class="table-card ${occupied ? 'occupied' : ''}"
+           id="tableCard-${t.tableId}"
+           role="listitem"
+           tabindex="0"
+           onclick="openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
+           onkeydown="if(event.key==='Enter'||event.key===' ')openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
+           aria-label="${t.name}, ${occupied ? 'occupied, ₹'+amount.toFixed(0) : 'available'}">
+        <span class="table-card-emoji">${occupied ? '🍽️' : '🪑'}</span>
+        <div class="table-card-name">${t.name}</div>
+        <div class="table-card-status ${occupied ? 'occupied' : 'free'}">
+          ${occupied ? 'Occupied' : 'Available'}
+        </div>
+        ${occupied ? `<div class="table-card-amount">₹${amount.toFixed(2)}</div>
+          <div class="table-card-items">${itemCount} item${itemCount > 1 ? 's' : ''}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+// Refresh button
+const btnRefresh = document.getElementById('btnRefreshTables');
+if (btnRefresh) {
+  btnRefresh.addEventListener('click', () => {
+    const loader = document.getElementById('tablesLoading');
+    if (loader) loader.style.display = 'block';
+    loadTables().then(() => loadActiveOrders());
+    showToast('Refreshed!', 'info');
+  });
+}
+
+// ============================================================
+//   ORDER MODAL
+// ============================================================
+function initOrderModal() {
+  const closeBtn = document.getElementById('modalClose');
+  const modal = document.getElementById('orderModal');
+  if (closeBtn) closeBtn.addEventListener('click', closeOrderModal);
+  if (modal) {
+    modal.addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeOrderModal();
+    });
+  }
+
+  const searchEl = document.getElementById('dishSearch');
+  const clearBtn = document.getElementById('searchClear');
+
+  if (searchEl) {
+    searchEl.addEventListener('input', () => {
+      if (clearBtn) clearBtn.style.display = searchEl.value ? 'block' : 'none';
+      renderMenuDishes();
+    });
+  }
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      if (searchEl) searchEl.value = '';
+      clearBtn.style.display = 'none';
+      renderMenuDishes();
+    });
+  }
+
+  const btnClear = document.getElementById('btnClearOrder');
+  const btnGen = document.getElementById('btnGenerateBill');
+  if (btnClear) btnClear.addEventListener('click', clearOrder);
+  if (btnGen) btnGen.addEventListener('click', generateBill);
+}
+
+function openOrderModal(tableId, tableName) {
+  if (!tableId) return;
+  currentTableId   = tableId;
+  currentTableName = tableName || `Table ${tableId}`;
+
+  const existing = activeOrders ? activeOrders[tableId] : null;
+  currentOrderItems = (existing && Array.isArray(existing.items))
+    ? JSON.parse(JSON.stringify(existing.items))
+    : [];
+
+  const titleEl = document.getElementById('modalTableName');
+  const searchEl = document.getElementById('dishSearch');
+  const clearBtn = document.getElementById('searchClear');
+  const modal = document.getElementById('orderModal');
+
+  if (titleEl) titleEl.textContent = currentTableName;
+  if (searchEl) searchEl.value = '';
+  if (clearBtn) clearBtn.style.display = 'none';
+  currentCatFilter = 'All';
+
+  buildCategoryTabs();
+  renderMenuDishes();
+  renderOrderSummary();
+
+  if (modal) modal.classList.add('active');
+  if (searchEl) searchEl.focus();
+}
+
+function closeOrderModal() {
+  clearTimeout(_saveTimer);
+  const modal = document.getElementById('orderModal');
+  if (modal) modal.classList.remove('active');
+  currentTableId    = null;
+  currentTableName  = null;
+  currentOrderItems = [];
+  loadActiveOrders();
+}
+
+// ---- Category Tabs ----
+function buildCategoryTabs() {
+  const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
+  const cats = ['All', ...new Set(safeDishes.map(d => d.category || 'General').sort())];
+  const container = document.getElementById('categoryTabs');
+  if (!container) return;
+  container.innerHTML = cats.map(cat =>
+    `<button class="cat-tab ${cat === currentCatFilter ? 'active' : ''}"
+             role="tab"
+             data-cat="${escapeAttr(cat)}"
+             onclick="setCategory('${escapeAttr(cat)}')">${cat}</button>`
+  ).join('');
+}
+
+function setCategory(cat) {
+  currentCatFilter = cat;
+  document.querySelectorAll('.cat-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.cat === cat);
+  });
+  renderMenuDishes();
+}
+
+function addItemByDishId(dishId) {
+  const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
+  const d = safeDishes.find(x => String(x._id) === String(dishId));
+  if (d) {
+    addItemToOrder(d._id, d.name, d.price);
+  }
+}
+
+// ---- Dish Grid in Modal ----
+function renderMenuDishes() {
+  const searchInput = document.getElementById('dishSearch');
+  const search = searchInput ? searchInput.value.toLowerCase().trim() : '';
+  const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
+  let filtered = safeDishes.filter(d => {
+    const matchCat  = currentCatFilter === 'All' || (d.category || 'General') === currentCatFilter;
+    const matchSearch = !search || (d.name && d.name.toLowerCase().includes(search)) ||
+                        (d.category || '').toLowerCase().includes(search);
+    return matchCat && matchSearch;
+  });
+
+  const grid = document.getElementById('modalDishGrid');
+  if (!grid) return;
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="menu-no-results">🔍 No dishes found</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(d => `
+    <div class="menu-dish-card"
+         role="listitem"
+         tabindex="0"
+         onclick="addItemByDishId('${d._id}')"
+         onkeydown="if(event.key==='Enter'||event.key===' ')addItemByDishId('${d._id}')"
+         title="Add ${escapeAttr(d.name)} — ₹${d.price}">
+      <div class="menu-dish-name">${d.name}</div>
+      <div class="menu-dish-price">₹${d.price}</div>
+    </div>`
+  ).join('');
+}
+
+// ---- Add / Update / Remove Items ----
+function addItemToOrder(dishId, name, price) {
+  if (!Array.isArray(currentOrderItems)) currentOrderItems = [];
+  const idx = currentOrderItems.findIndex(i => i && i.dishId === dishId);
+  if (idx !== -1) {
+    currentOrderItems[idx].qty = (Number(currentOrderItems[idx].qty) || 0) + 1;
+  } else {
+    currentOrderItems.push({ dishId, name: name || 'Item', price: Number(price) || 0, qty: 1 });
+  }
+  renderOrderSummary();
+  debounceAutoSave();
+}
+
+function changeItemQty(dishId, delta) {
+  if (!Array.isArray(currentOrderItems)) return;
+  const idx = currentOrderItems.findIndex(i => i && i.dishId === dishId);
+  if (idx === -1) return;
+  currentOrderItems[idx].qty = (Number(currentOrderItems[idx].qty) || 0) + delta;
+  if (currentOrderItems[idx].qty <= 0) currentOrderItems.splice(idx, 1);
+  renderOrderSummary();
+  debounceAutoSave();
+}
+
+// ---- Order Summary Panel ----
+function renderOrderSummary() {
+  const container  = document.getElementById('orderItems');
+  const badge      = document.getElementById('orderCountBadge');
+  const safeItems  = Array.isArray(currentOrderItems) ? currentOrderItems.filter(Boolean) : [];
+  const totalItems = safeItems.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+
+  if (badge) {
+    badge.textContent = totalItems;
+    badge.style.display = totalItems > 0 ? 'inline-block' : 'none';
+  }
+
+  if (!container) return;
+
+  if (safeItems.length === 0) {
+    container.innerHTML = `
+      <div class="empty-order-state">
+        <span>🛒</span>
+        <p>No items added yet</p>
+        <p class="empty-hint">Click dishes on the left to add</p>
+      </div>`;
+    updateOrderTotals(0, 0, 0, 0);
+    return;
+  }
+
+  container.innerHTML = safeItems.map(item => `
+    <div class="order-item-row" role="listitem">
+      <div class="order-item-name">${item.name || ''}</div>
+      <div class="qty-controls">
+        <button class="qty-btn" onclick="changeItemQty('${item.dishId}',-1)" aria-label="Remove one ${item.name}">−</button>
+        <span class="qty-display" aria-label="Quantity">${item.qty || 1}</span>
+        <button class="qty-btn" onclick="changeItemQty('${item.dishId}',+1)" aria-label="Add one ${item.name}">+</button>
+      </div>
+      <div class="order-item-amount">₹${((Number(item.price) || 0) * (Number(item.qty) || 0)).toFixed(2)}</div>
+    </div>`
+  ).join('');
+
+  const totalQty  = safeItems.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  const subtotal  = safeItems.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const rounded   = Math.round(subtotal);
+  const roundOff  = parseFloat((rounded - subtotal).toFixed(2));
+  updateOrderTotals(totalQty, subtotal, roundOff, rounded);
+}
+
+function updateOrderTotals(qty, sub, ro, grand) {
+  const qtyEl = document.getElementById('orderTotalQty');
+  const subEl = document.getElementById('orderSubTotal');
+  const grandEl = document.getElementById('orderGrandTotal');
+  const roRow = document.getElementById('roundOffRow');
+  const roEl = document.getElementById('orderRoundOff');
+
+  if (qtyEl) qtyEl.textContent = qty;
+  if (subEl) subEl.textContent = `₹${(Number(sub) || 0).toFixed(2)}`;
+  if (grandEl) grandEl.textContent = `₹${grand}`;
+
+  if (roRow) {
+    if (ro !== 0) {
+      roRow.style.display = 'flex';
+      if (roEl) roEl.textContent = `${ro > 0 ? '+' : ''}${ro.toFixed(2)}`;
+    } else {
+      roRow.style.display = 'none';
+    }
+  }
+}
+
+// ---- Auto-save with debounce ----
+let _saveTimer;
+function debounceAutoSave() {
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(saveOrderToServer, 600);
+}
+
+async function saveOrderToServer() {
+  if (!currentTableId || !currentTableName) return;
+  const targetTableId = currentTableId;
+  const targetTableName = currentTableName;
+  const itemsToSave = Array.isArray(currentOrderItems) ? [...currentOrderItems] : [];
+
+  try {
+    const updated = await callAPI('POST', `/billing/${targetTableId}`, {
+      items: itemsToSave,
+      tableName: targetTableName
+    });
+    if (updated && targetTableId && activeOrders) {
+      activeOrders[targetTableId] = updated;
+      renderTableCards();
+    }
+  } catch (e) {
+    console.error('Auto-save error:', e);
+  }
+}
+
+// ---- Clear order ----
+async function clearOrder() {
+  if (!Array.isArray(currentOrderItems) || currentOrderItems.length === 0) return;
+  if (!confirm(`Clear all items from "${currentTableName || 'this table'}"?`)) return;
+  try {
+    if (currentTableId) {
+      await callAPI('DELETE', `/billing/${currentTableId}`);
+      if (activeOrders) delete activeOrders[currentTableId];
+    }
+    currentOrderItems = [];
+    renderOrderSummary();
+    renderTableCards();
+    showToast('Order cleared', 'success');
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  }
+}
+
+// ---- Generate Bill ----
+async function generateBill() {
+  const targetTableId = currentTableId;
+  const targetTableName = currentTableName || 'Dine In';
+  const targetItems = Array.isArray(currentOrderItems) ? [...currentOrderItems] : [];
+
+  if (!targetTableId || targetItems.length === 0) {
+    showToast('Add at least one item first', 'error');
+    return;
+  }
+  
+  clearTimeout(_saveTimer);
+
+  try {
+    const bill = await callAPI('POST', `/billing/${targetTableId}/checkout`, {
+      items: targetItems,
+      tableName: targetTableName
+    });
+
+    if (!bill) {
+      throw new Error('Server returned empty bill response');
+    }
+
+    if (activeOrders) {
+      delete activeOrders[targetTableId];
+    }
+
+    closeOrderModal();
+    renderTableCards();
+    openBillPreview(bill);
+  } catch (e) {
+    console.error('generateBill error:', e);
+    showToast('Checkout failed: ' + (e ? (e.message || String(e)) : 'Unknown error'), 'error');
+  }
+}
+
+// ============================================================
+//   BILL PREVIEW MODAL
+// ============================================================
+function initBillModal() {
+  const closeBtn = document.getElementById('billModalClose');
+  const btnClose = document.getElementById('btnBillClose');
+  const btnPrint = document.getElementById('btnPrintBill');
+  const modal = document.getElementById('billModal');
+
+  if (closeBtn) closeBtn.addEventListener('click', () => modal && modal.classList.remove('active'));
+  if (btnClose) btnClose.addEventListener('click', () => modal && modal.classList.remove('active'));
+  if (btnPrint) btnPrint.addEventListener('click', () => {
+    if (window._currentBill) printBill(window._currentBill);
+  });
+  if (modal) {
+    modal.addEventListener('click', e => {
+      if (e.target === e.currentTarget) modal.classList.remove('active');
+    });
+  }
+}
+
+function openBillPreview(bill) {
+  if (!bill) { showToast('Could not load bill preview', 'error'); return; }
+  window._currentBill = bill;
+  const container = document.getElementById('billPreview');
+  if (container) container.innerHTML = buildBillHTML(bill);
+  const modal = document.getElementById('billModal');
+  if (modal) modal.classList.add('active');
+}
+
+function buildBillHTML(bill) {
+  if (!bill) return '';
+  const date    = bill.date ? new Date(bill.date) : new Date();
+  const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
+
+  const itemRows = items.map((item, i) => `
+    <div style="display:flex;gap:2px;margin-bottom:3px;">
+      <span style="min-width:18px;text-align:right;flex-shrink:0;">${i + 1}</span>
+      <span style="flex:1;padding:0 5px;word-break:break-word;">${item.name || ''}</span>
+      <span style="min-width:28px;text-align:center;flex-shrink:0;">${item.qty || 1}</span>
+      <span style="min-width:42px;text-align:right;flex-shrink:0;">${item.price || 0}</span>
+      <span style="min-width:54px;text-align:right;flex-shrink:0;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
+    </div>`).join('');
+
+  const roundOff = Number(bill.roundOff) || 0;
+  const roundOffLine = roundOff !== 0
+    ? `<div style="display:flex;justify-content:flex-end;gap:16px;font-size:10.5px;">
+        <span>Round Off</span>
+        <span>${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</span>
+      </div>`
+    : '';
+
+  const subtotal = Number(bill.subtotal) || 0;
+  const grandTotal = Number(bill.grandTotal) || 0;
+  const totalQty = Number(bill.totalQty) || 0;
+  const tableName = bill.tableName || 'Dine In';
+  const billNo = bill.billNo || 1;
+
+  return `
+    <div style="text-align:center;font-size:11px;font-weight:bold;letter-spacing:0.5px;">LALKOTHI WALE</div>
+    <div style="text-align:center;font-size:15px;font-weight:bold;color:#0b2545;letter-spacing:1px;margin-bottom:2px;">GANESH RESTAURANT</div>
+    <div style="text-align:center;font-size:10px;">S-48, Nursery Circle, Vaishali</div>
+    <div style="text-align:center;font-size:10px;">Nagar Yojna, Jaipur - 302021</div>
+    <div style="text-align:center;font-size:10.5px;font-weight:600;">Mobile: 9359424804</div>
+    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:10.5px;">
+      <span>Date: ${dateStr} ${timeStr}</span>
+      <span>Dine In: ${tableName}</span>
+    </div>
+    <div style="font-size:10.5px;">Bill No.: <strong>${billNo}</strong></div>
+    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
+    <div style="display:flex;gap:2px;font-size:10px;font-weight:bold;margin-bottom:4px;">
+      <span style="min-width:18px;text-align:right;">No</span>
+      <span style="flex:1;padding:0 5px;">Item</span>
+      <span style="min-width:28px;text-align:center;">Qty</span>
+      <span style="min-width:42px;text-align:right;">Price</span>
+      <span style="min-width:54px;text-align:right;">Amt</span>
+    </div>
+    <div style="border-top:1px solid #000;margin-bottom:5px;"></div>
+    <div style="font-size:10.5px;">${itemRows}</div>
+    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:10.5px;">
+      <span>Total Qty: <strong>${totalQty}</strong></span>
+      <div style="text-align:right;">
+        <div style="display:flex;justify-content:flex-end;gap:16px;">
+          <span>Sub Total</span><span><strong>₹${subtotal.toFixed(2)}</strong></span>
+        </div>
+        ${roundOffLine}
+      </div>
+    </div>
+    <div style="border-top:1px solid #000;margin:6px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:bold;">
+      <span>Grand Total</span>
+      <span>₹${grandTotal}.00</span>
+    </div>
+    <div style="border-top:1px dashed #000;margin:8px 0;"></div>
+    <div style="text-align:center;font-size:10px;">FSSAI Lic No.: 12226026000736</div>
+    <div style="text-align:center;font-size:11px;font-weight:bold;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>`;
+}
+
+// ---- Print ----
+function printBill(bill) {
+  if (!bill) return;
+  const date    = bill.date ? new Date(bill.date) : new Date();
+  const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
+
+  const itemRows = items.map((item, i) => `
+    <tr>
+      <td style="text-align:right;">${i + 1}</td>
+      <td style="padding:1px 5px;">${item.name || ''}</td>
+      <td style="text-align:center;">${item.qty || 1}</td>
+      <td style="text-align:right;">${item.price || 0}</td>
+      <td style="text-align:right;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td>
+    </tr>`).join('');
+
+  const roundOff = Number(bill.roundOff) || 0;
+  const roundOffRow = roundOff !== 0 ? `
+    <tr>
+      <td colspan="3"></td>
+      <td style="text-align:right;font-size:10px;">Round Off</td>
+      <td style="text-align:right;font-size:10px;">${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</td>
+    </tr>` : '';
+
+  const subtotal = Number(bill.subtotal) || 0;
+  const grandTotal = Number(bill.grandTotal) || 0;
+  const totalQty = Number(bill.totalQty) || 0;
+  const tableName = bill.tableName || 'Dine In';
+  const billNo = bill.billNo || 1;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Bill #${billNo} — Ganesh Restaurant</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 11px;
+    width: 72mm;
+    padding: 4mm 3mm;
+    color: #000;
+    background: #fff;
+  }
+  .c  { text-align: center; }
+  .b  { font-weight: bold; }
+  .dsh { border-top: 1px dashed #000; margin: 5px 0; }
+  .sld { border-top: 1px solid #000;  margin: 5px 0; }
+  .row { display: flex; justify-content: space-between; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 10px; font-weight: bold; padding: 2px 0;
+       border-bottom: 1px solid #000; }
+  td { font-size: 10.5px; padding: 2px 0; vertical-align: top; }
+  .th-no  { width: 20px; text-align: right; }
+  .th-name{ text-align: left; }
+  .th-qty { width: 28px; text-align: center; }
+  .th-price{ width: 44px; text-align: right; }
+  .th-amt { width: 52px; text-align: right; }
+  .grand-row { font-size: 13px; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="c b" style="font-size:10px;">LALKOTHI WALE</div>
+<div class="c b" style="font-size:15px;letter-spacing:.5px;">GANESH RESTAURANT</div>
+<div class="c" style="font-size:10px;">S-48, Nursery Circle, Vaishali</div>
+<div class="c" style="font-size:10px;">Nagar Yojna, Jaipur - 302021</div>
+<div class="c" style="font-size:10.5px;font-weight:600;">Mobile: 9359424804</div>
+<div class="dsh"></div>
+<div class="row" style="font-size:10.5px;">
+  <span>Date: ${dateStr} ${timeStr}</span>
+  <span>Dine In: ${tableName}</span>
+</div>
+<div style="font-size:10.5px;">Bill No.: <strong>${billNo}</strong></div>
+<div class="dsh"></div>
+<table>
+  <thead>
+    <tr>
+      <th class="th-no">No</th>
+      <th class="th-name">Item</th>
+      <th class="th-qty">Qty</th>
+      <th class="th-price">Price</th>
+      <th class="th-amt">Amt</th>
+    </tr>
+  </thead>
+  <tbody>${itemRows}</tbody>
+</table>
+<div class="dsh"></div>
+<table>
+  <tr>
+    <td style="font-size:10.5px;">Total Qty: <strong>${totalQty}</strong></td>
+    <td style="text-align:right;font-size:10.5px;">Sub Total</td>
+    <td style="text-align:right;font-size:10.5px;width:55px;"><strong>₹${subtotal.toFixed(2)}</strong></td>
+  </tr>
+  ${roundOffRow}
+</table>
+<div class="sld"></div>
+<div class="row grand-row">
+  <span>Grand Total</span>
+  <span>&#8377;${grandTotal}.00</span>
+</div>
+<div class="dsh"></div>
+<div class="c" style="font-size:10px;">FSSAI Lic No.: 12226026000736</div>
+<div class="c b" style="font-size:11px;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=420,height=680,scrollbars=no');
+  if (!win) {
+    showToast('Pop-up blocked! Allow pop-ups for printing.', 'error');
+    return;
+  }
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 600);
+}
+
+// ============================================================
+//   DISHES TAB
+// ============================================================
+async function loadDishes() {
+  try {
+    const res = await callAPI('GET', '/dishes');
+    dishes = Array.isArray(res) ? res : [];
+    renderDishList();
+    updateCategoryDatalist();
+  } catch (e) {
+    showToast('Could not load dishes: ' + (e?.message || e), 'error');
+  }
+}
+
+function renderDishList() {
+  const container = document.getElementById('dishesList');
+  if (!container) return;
+
+  const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
+  if (safeDishes.length === 0) {
+    container.innerHTML = `
+      <div class="glass-card" style="text-align:center;padding:50px;color:var(--text-40);">
+        <div style="font-size:3rem;margin-bottom:14px;">🍽️</div>
+        <p>No dishes added yet. Click <strong>+ Add New Dish</strong> to start.</p>
+      </div>`;
+    return;
+  }
+
+  // Group by category
+  const grouped = {};
+  safeDishes.forEach(d => {
+    if (!d) return;
+    const cat = d.category || 'General';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(d);
+  });
+
+  container.innerHTML = Object.entries(grouped)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([cat, items]) => `
+      <div class="glass-card dish-category-group">
+        <div class="category-group-header">
+          <span class="category-group-title">${cat}</span>
+          <span class="category-count">${items.length} item${items.length > 1 ? 's' : ''}</span>
+        </div>
+        <div class="dish-items-grid">
+          ${items.map(d => `
+            <div class="dish-item-card">
+              <div>
+                <div class="dish-item-name">${d.name || ''}</div>
+                <div class="dish-item-price">₹${d.price || 0}</div>
+              </div>
+              <div class="dish-item-actions">
+                <button class="btn-icon" 
+                  onclick="editDish('${d._id}','${escapeAttr(d.name || '')}',${d.price || 0},'${escapeAttr(d.category||'General')}')"
+                  title="Edit" aria-label="Edit ${d.name || ''}">✏️</button>
+                <button class="btn-icon delete"
+                  onclick="deleteDish('${d._id}','${escapeAttr(d.name || '')}')"
+                  title="Delete" aria-label="Delete ${d.name || ''}">🗑️</button>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+}
+
+function updateCategoryDatalist() {
+  const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
+  const cats = [...new Set(safeDishes.map(d => d.category || 'General'))];
+  const listEl = document.getElementById('categoryList');
+  if (listEl) {
+    listEl.innerHTML = cats.map(c => `<option value="${c}">`).join('');
+  }
+}
+
+// ---- Dish Form ----
+function initDishForm() {
+  const btnAdd = document.getElementById('btnAddDish');
+  const btnCancel = document.getElementById('btnCancelDish');
+  const btnSave = document.getElementById('btnSaveDish');
+  const dName = document.getElementById('dishName');
+  const dPrice = document.getElementById('dishPrice');
+
+  if (btnAdd) {
+    btnAdd.addEventListener('click', () => {
+      resetDishForm();
+      const form = document.getElementById('dishForm');
+      if (form) form.style.display = 'block';
+      if (dName) dName.focus();
+    });
+  }
+  if (btnCancel) {
+    btnCancel.addEventListener('click', () => {
+      const form = document.getElementById('dishForm');
+      if (form) form.style.display = 'none';
+    });
+  }
+  if (btnSave) btnSave.addEventListener('click', saveDish);
+  if (dName) {
+    dName.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && dPrice) dPrice.focus();
+    });
+  }
+  if (dPrice) {
+    dPrice.addEventListener('keydown', e => {
+      if (e.key === 'Enter') saveDish();
+    });
+  }
+}
+
+function resetDishForm() {
+  const idEl = document.getElementById('editDishId');
+  const nameEl = document.getElementById('dishName');
+  const priceEl = document.getElementById('dishPrice');
+  const catEl = document.getElementById('dishCategory');
+  const titleEl = document.getElementById('dishFormTitle');
+
+  if (idEl) idEl.value = '';
+  if (nameEl) nameEl.value = '';
+  if (priceEl) priceEl.value = '';
+  if (catEl) catEl.value = '';
+  if (titleEl) titleEl.textContent = 'Add New Dish';
+}
+
+function editDish(id, name, price, category) {
+  const idEl = document.getElementById('editDishId');
+  const nameEl = document.getElementById('dishName');
+  const priceEl = document.getElementById('dishPrice');
+  const catEl = document.getElementById('dishCategory');
+  const titleEl = document.getElementById('dishFormTitle');
+  const formEl = document.getElementById('dishForm');
+
+  if (idEl) idEl.value = id;
+  if (nameEl) nameEl.value = name;
+  if (priceEl) priceEl.value = price;
+  if (catEl) catEl.value = category;
+  if (titleEl) titleEl.textContent = 'Edit Dish';
+  if (formEl) formEl.style.display = 'block';
+  switchTab('dishes');
+  if (nameEl) setTimeout(() => nameEl.focus(), 100);
+}
+
+async function saveDish() {
+  const nameEl = document.getElementById('dishName');
+  const priceEl = document.getElementById('dishPrice');
+  const catEl = document.getElementById('dishCategory');
+  const editIdEl = document.getElementById('editDishId');
+
+  const name     = nameEl ? nameEl.value.trim() : '';
+  const price    = priceEl ? parseFloat(priceEl.value) : 0;
+  const category = (catEl ? catEl.value.trim() : '') || 'General';
+  const editId   = editIdEl ? editIdEl.value : '';
+
+  if (!name) { showToast('Enter dish name', 'error'); return; }
+  if (isNaN(price) || price < 0) { showToast('Enter valid price', 'error'); return; }
+
+  try {
+    if (editId) {
+      await callAPI('PUT', `/dishes/${editId}`, { name, price, category });
+      showToast(`"${name}" updated!`, 'success');
+    } else {
+      await callAPI('POST', '/dishes', { name, price, category });
+      showToast(`"${name}" added!`, 'success');
+    }
+    const formEl = document.getElementById('dishForm');
+    if (formEl) formEl.style.display = 'none';
+    await loadDishes();
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  }
+}
+
+async function deleteDish(id, name) {
+  if (!confirm(`Delete "${name}"? This action cannot be undone.`)) return;
+  try {
+    await callAPI('DELETE', `/dishes/${id}`);
+    showToast(`"${name}" removed`, 'success');
+    await loadDishes();
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  }
+}
+
+// ============================================================
+//   REPORTS TAB
+// ============================================================
+function initReports() {
+  const today = new Date().toISOString().split('T')[0];
+  const fromEl = document.getElementById('reportFrom');
+  const toEl = document.getElementById('reportTo');
+
+  if (fromEl) fromEl.value = today;
+  if (toEl) toEl.value = today;
+
+  const btnLoad = document.getElementById('btnLoadReport');
+  const btnDownload = document.getElementById('btnDownloadExcel');
+
+  if (btnLoad) btnLoad.addEventListener('click', loadReport);
+  if (btnDownload) btnDownload.addEventListener('click', downloadExcel);
+}
+
+async function loadReport() {
+  const fromEl = document.getElementById('reportFrom');
+  const toEl = document.getElementById('reportTo');
+  const btnLoad = document.getElementById('btnLoadReport');
+  const btnDownload = document.getElementById('btnDownloadExcel');
+
+  const from = fromEl ? fromEl.value : '';
+  const to   = toEl ? toEl.value : '';
+  if (!from || !to) { showToast('Select date range', 'error'); return; }
+
+  try {
+    if (btnLoad) btnLoad.textContent = '⏳ Loading…';
+    const res = await callAPI('GET', `/records?from=${from}&to=${to}`);
+    reportData = Array.isArray(res) ? res : [];
+    renderReportTable();
+    if (btnDownload) btnDownload.disabled = reportData.length === 0;
+    showToast(reportData.length > 0 ? `${reportData.length} records loaded` : 'No records found', reportData.length > 0 ? 'success' : 'info');
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  } finally {
+    if (btnLoad) btnLoad.textContent = '📊 Load Report';
+  }
+}
+
+function renderReportTable() {
+  const summaryEl  = document.getElementById('reportSummary');
+  const wrapperEl  = document.getElementById('reportTableWrapper');
+
+  if (!summaryEl || !wrapperEl) return;
+
+  const safeReport = Array.isArray(reportData) ? reportData.filter(Boolean) : [];
+
+  if (safeReport.length === 0) {
+    summaryEl.style.display  = 'none';
+    wrapperEl.style.display  = 'none';
+    return;
+  }
+
+  summaryEl.style.display = 'grid';
+  wrapperEl.style.display = 'block';
+
+  const totalBills   = safeReport.length;
+  const totalQty     = safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0);
+  const totalRevenue = safeReport.reduce((s, r) => s + (Number(r.grandTotal) || 0), 0);
+
+  const billsEl = document.getElementById('summaryBills');
+  const qtyEl = document.getElementById('summaryQty');
+  const revEl = document.getElementById('summaryRevenue');
+
+  if (billsEl) billsEl.textContent = totalBills;
+  if (qtyEl) qtyEl.textContent = totalQty;
+  if (revEl) revEl.textContent = `₹${totalRevenue.toFixed(2)}`;
+
+  const tbody = document.getElementById('reportTableBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = safeReport.map(r => {
+    const d    = r.date ? new Date(r.date) : new Date();
+    const dStr = d.toLocaleDateString('en-IN');
+    const tStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
+    const itemsSummary = items.map(i => `${i.name || ''}(×${i.qty || 1})`).join(', ');
+    const subtotal = Number(r.subtotal) || 0;
+    const roundOff = Number(r.roundOff) || 0;
+    const grandTotal = Number(r.grandTotal) || 0;
+
+    return `<tr>
+      <td class="bill-no-cell">#${r.billNo || 1}</td>
+      <td>${dStr}<br><span style="color:var(--text-40);font-size:0.75rem">${tStr}</span></td>
+      <td>${r.tableName || ''}</td>
+      <td style="font-size:0.78rem;color:var(--text-40);max-width:200px;">${itemsSummary}</td>
+      <td style="text-align:center;">${r.totalQty || 0}</td>
+      <td>₹${subtotal.toFixed(2)}</td>
+      <td style="text-align:center;">${roundOff !== 0 ? roundOff.toFixed(2) : '—'}</td>
+      <td class="grand-total-cell">₹${grandTotal}</td>
+    </tr>`;
+  }).join('');
+}
+
+function downloadExcel() {
+  const safeReport = Array.isArray(reportData) ? reportData.filter(Boolean) : [];
+  if (safeReport.length === 0) {
+    showToast('Load report first', 'error');
+    return;
+  }
+
+  const fromEl = document.getElementById('reportFrom');
+  const toEl   = document.getElementById('reportTo');
+  const from   = fromEl ? fromEl.value : '';
+  const to     = toEl ? toEl.value : '';
+
+  // ---- Sheet 1: Summary ----
+  const summaryRows = [
+    ['GANESH BHOJANALAY — Sales Report'],
+    ['Address', 'S-48, Nursery Circle, Vaishali Nagar Yojna, Jaipur - 302021'],
+    ['Mobile', '9359424804'],
+    ['FSSAI', '12226026000736'],
+    [],
+    ['Report Period', `${from}  to  ${to}`],
+    ['Generated On', new Date().toLocaleString('en-IN')],
+    [],
+    ['Total Bills',   safeReport.length],
+    ['Total Qty',     safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0)],
+    ['Total Revenue (₹)', safeReport.reduce((s, r) => s + (Number(r.grandTotal) || 0), 0)],
+  ];
+
+  // ---- Sheet 2: Bill-wise detail ----
+  const detailHeader = ['Bill No.', 'Date', 'Time', 'Table', 'Item', 'Qty', 'Unit Price (₹)', 'Amount (₹)'];
+  const detailRows   = [detailHeader];
+
+  safeReport.forEach(r => {
+    const d    = r.date ? new Date(r.date) : new Date();
+    const dStr = d.toLocaleDateString('en-IN');
+    const tStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
+
+    items.forEach(item => {
+      const p = Number(item.price) || 0;
+      const q = Number(item.qty) || 1;
+      detailRows.push([
+        r.billNo || 1, dStr, tStr, r.tableName || '',
+        item.name || '', q, p,
+        parseFloat((p * q).toFixed(2))
+      ]);
+    });
+    detailRows.push(['', '', '', '', 'Sub Total', r.totalQty || 0, '', Number(r.subtotal) || 0]);
+    if (r.roundOff)
+      detailRows.push(['', '', '', '', 'Round Off', '', '', Number(r.roundOff)]);
+    detailRows.push(['', '', '', '', 'Grand Total', '', '', Number(r.grandTotal) || 0]);
+    detailRows.push([]);
+  });
+
+  // ---- Sheet 3: Tally-friendly ----
+  const tallyHeader = ['Date', 'Voucher Type', 'Particulars', 'Dr/Cr', 'Amount (₹)', 'Narration'];
+  const tallyRows   = [tallyHeader];
+
+  safeReport.forEach(r => {
+    const d    = r.date ? new Date(r.date) : new Date();
+    const dStr = d.toLocaleDateString('en-IN');
+    const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
+    tallyRows.push([
+      dStr, 'Sales', 'Cash', 'Dr',
+      Number(r.grandTotal) || 0,
+      `Bill #${r.billNo || 1} | ${r.tableName || ''} | ${items.map(i => `${i.name || ''}×${i.qty || 1}`).join(', ')}`
+    ]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows),  'Bill Details');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tallyRows),   'Tally Import');
+
+  XLSX.writeFile(wb, `GaneshBhojanalay_Report_${from}_to_${to}.xlsx`);
+  showToast('Excel downloaded!', 'success');
+}
+
+// ============================================================
+//   SETTINGS TAB
+// ============================================================
+function initSettings() {
+  const btnAdd = document.getElementById('btnAddTable');
+  const tName = document.getElementById('newTableName');
+
+  if (btnAdd) btnAdd.addEventListener('click', addTable);
+  if (tName) {
+    tName.addEventListener('keydown', e => {
+      if (e.key === 'Enter') addTable();
+    });
+  }
+}
+
+async function loadTablesList() {
+  try {
+    const res = await callAPI('GET', '/settings');
+    tables = Array.isArray(res) ? res : [];
+    renderTablesList();
+  } catch (e) {
+    showToast('Could not load tables: ' + (e?.message || e), 'error');
+  }
+}
+
+function renderTablesList() {
+  const container = document.getElementById('tablesList');
+  if (!container) return;
+
+  const safeTables = Array.isArray(tables) ? tables.filter(Boolean) : [];
+  if (safeTables.length === 0) {
+    container.innerHTML = `<p style="text-align:center;color:var(--text-40);padding:20px;font-size:0.875rem;">
+      No tables added yet</p>`;
+    return;
+  }
+  container.innerHTML = safeTables.map(t => `
+    <div class="settings-list-item">
+      <div>
+        <div class="settings-item-name">🪑 ${t.name || ''}</div>
+        <div class="settings-item-cap">Capacity: ${t.capacity || 4}</div>
+      </div>
+      <button class="btn-icon delete"
+        onclick="deleteTable('${t._id}','${escapeAttr(t.name || '')}')"
+        title="Remove ${t.name || ''}"
+        aria-label="Remove table ${t.name || ''}">🗑️</button>
+    </div>`).join('');
+}
+
+async function addTable() {
+  const nameEl = document.getElementById('newTableName');
+  const capEl  = document.getElementById('newTableCapacity');
+
+  const name     = nameEl ? nameEl.value.trim() : '';
+  const capacity = capEl ? (parseInt(capEl.value) || 4) : 4;
+  if (!name) { showToast('Enter table name', 'error'); return; }
+
+  const tableId = 'T' + Date.now();
+  try {
+    await callAPI('POST', '/settings', { tableId, name, capacity });
+    if (nameEl) nameEl.value = '';
+    if (capEl) capEl.value = '';
+    await loadTablesList();
+    await loadTables();
+    showToast(`Table "${name}" added!`, 'success');
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  }
+}
+
+async function deleteTable(id, name) {
+  if (!confirm(`Remove table "${name}"?`)) return;
+  try {
+    await callAPI('DELETE', `/settings/${id}`);
+    await loadTablesList();
+    await loadTables();
+    showToast(`Table "${name}" removed`, 'success');
+  } catch (e) {
+    showToast('Error: ' + (e?.message || e), 'error');
+  }
+}
+
+// ============================================================
+//   UTILITIES
+// ============================================================
+function escapeAttr(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}

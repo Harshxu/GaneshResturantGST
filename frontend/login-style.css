@@ -1,0 +1,238 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #1e1e24;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.page-wrapper {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.card {
+  display: flex;
+  width: min(860px, 100%);
+  min-height: 560px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 40px 80px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.2);
+  background: #fff;
+}
+
+/* LEFT PANEL (Canvas) */
+.left-panel {
+  flex: 0 0 50%;
+  background: #EBEBEB;
+  position: relative;
+  overflow: hidden;
+}
+
+#anim-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* RIGHT PANEL */
+.right-panel {
+  flex: 1;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 44px 40px;
+}
+
+.logo-star {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 20px;
+}
+.logo-star svg { width: 100%; height: 100%; }
+
+.welcome-title {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #111;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.welcome-sub {
+  font-size: 0.85rem;
+  color: #777;
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.login-form {
+  width: 100%;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.field-input {
+  width: 100%;
+  padding: 10px 0;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: #111;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px solid #ccc;
+  outline: none;
+  transition: border-color 0.25s ease;
+}
+
+.field-input::placeholder { color: #bbb; }
+.field-input:focus { border-bottom-color: #111; }
+
+.input-wrapper { position: relative; display: flex; align-items: center; }
+.input-wrapper .field-input { padding-right: 36px; }
+
+.toggle-pw {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+  display: flex;
+}
+.toggle-pw:hover { opacity: 1; }
+.toggle-pw svg { width: 18px; height: 18px; }
+
+.extras-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.remember-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.remember-check { display: none; }
+
+.custom-checkbox {
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #ccc;
+  border-radius: 4px;
+  position: relative;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.remember-check:checked + .custom-checkbox {
+  background: #111;
+  border-color: #111;
+}
+
+.remember-check:checked + .custom-checkbox::after {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 4px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.remember-text { font-size: 0.77rem; color: #555; }
+
+.forgot-link {
+  font-size: 0.77rem;
+  color: #111;
+  font-weight: 600;
+  text-decoration: none;
+}
+.forgot-link:hover { opacity: 0.6; }
+
+.btn-login {
+  width: 100%;
+  padding: 13px;
+  background: #111;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  margin-top: 4px;
+}
+.btn-login:hover { background: #333; transform: translateY(-1px); }
+.btn-login:active { transform: translateY(0); }
+
+.btn-google {
+  width: 100%;
+  padding: 12px;
+  background: #f8f8f8;
+  color: #333;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: background 0.2s, transform 0.15s;
+}
+.btn-google:hover { background: #eee; transform: translateY(-1px); }
+.google-icon { width: 18px; height: 18px; }
+
+.signup-footer {
+  margin-top: 22px;
+  font-size: 0.8rem;
+  color: #888;
+}
+
+.signup-link {
+  color: #111;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1.5px solid #111;
+}
+
+@media (max-width: 680px) {
+  .card { flex-direction: column; }
+  .left-panel { min-height: 280px; }
+  .right-panel { padding: 32px 24px; }
+}

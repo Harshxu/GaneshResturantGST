@@ -4,6 +4,48 @@ const ActiveOrder  = require('../models/ActiveOrder');
 const Record       = require('../models/Record');
 const Subscription = require('../models/Subscription');
 
+// GET check subscription status for a user
+router.get('/subscription/check', async (req, res) => {
+  try {
+    const username = req.query.username || 'Nitin';
+    let sub = await Subscription.findOne({ username });
+    if (!sub) {
+      sub = await Subscription.create({ username, attempts: 0, isSubscribed: 0 });
+    }
+
+    const now = new Date();
+    let hasActiveSubscription = false;
+
+    if (sub.isSubscribed === 1) {
+      if (sub.subscribedTill && new Date(sub.subscribedTill) >= now) {
+        hasActiveSubscription = true;
+      } else {
+        // Expired subscription -> reset automatically
+        sub.isSubscribed = 0;
+        await sub.save();
+      }
+    }
+
+    if (!hasActiveSubscription && sub.attempts >= 3) {
+      return res.status(403).json({
+        allowed: false,
+        error: 'DB limit hit. Please increase storage to continue billing.',
+        attempts: sub.attempts,
+        isSubscribed: sub.isSubscribed
+      });
+    }
+
+    res.json({
+      allowed: true,
+      attempts: sub.attempts,
+      isSubscribed: sub.isSubscribed,
+      subscribedTill: sub.subscribedTill
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET all active orders (for billing tab overview)
 router.get('/', async (req, res) => {
   try {

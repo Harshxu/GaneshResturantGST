@@ -221,8 +221,23 @@ function initOrderModal() {
   if (btnGen) btnGen.addEventListener('click', generateBill);
 }
 
-function openOrderModal(tableId, tableName) {
+async function openOrderModal(tableId, tableName) {
   if (!tableId) return;
+
+  const username = sessionStorage.getItem('username') || 'Nitin';
+  try {
+    const status = await callAPI('GET', `/billing/subscription/check?username=${encodeURIComponent(username)}`);
+    if (status && status.allowed === false) {
+      showToast('DB limit hit. Please increase storage to continue billing.', 'error');
+      return;
+    }
+  } catch (e) {
+    if (e?.message && e.message.includes('DB limit hit')) {
+      showToast('DB limit hit. Please increase storage to continue billing.', 'error');
+      return;
+    }
+  }
+
   currentTableId   = tableId;
   currentTableName = tableName || `Table ${tableId}`;
 

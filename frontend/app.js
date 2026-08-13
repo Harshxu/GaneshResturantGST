@@ -468,9 +468,11 @@ async function generateBill() {
   clearTimeout(_saveTimer);
 
   try {
+    const username = sessionStorage.getItem('username') || 'Nitin';
     const bill = await callAPI('POST', `/billing/${targetTableId}/checkout`, {
       items: targetItems,
-      tableName: targetTableName
+      tableName: targetTableName,
+      username: username
     });
 
     if (!bill) {

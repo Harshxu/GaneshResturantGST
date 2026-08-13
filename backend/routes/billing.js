@@ -1,7 +1,8 @@
-const express     = require('express');
-const router      = express.Router();
-const ActiveOrder = require('../models/ActiveOrder');
-const Record      = require('../models/Record');
+const express      = require('express');
+const router       = express.Router();
+const ActiveOrder  = require('../models/ActiveOrder');
+const Record       = require('../models/Record');
+const Subscription = require('../models/Subscription');
 
 // GET all active orders (for billing tab overview)
 router.get('/', async (req, res) => {
@@ -61,41 +62,63 @@ router.post('/:tableId/checkout', async (req, res) => {
       return res.status(400).json({ error: 'Invalid table ID' });
     }
 
-    let order = await ActiveOrder.findOne({ tableId });
-
-    // Fallback to items sent in request body if DB order is not found or empty
-    const reqItems = req.body && Array.isArray(req.body.items) ? req.body.items : null;
-    const items = (order && Array.isArray(order.items) && order.items.length > 0)
-      ? order.items
-      : reqItems;
-
-    const tableName = (order && order.tableName) || (req.body && req.body.tableName) || `Table ${tableId}`;
-
-    if (!items || items.length === 0) {
-      return res.status(400).json({ error: 'Order has no items' });
+    // --- Subscription & Attempt Limit Verification ---
+    const username = req.body.username || 'Nitin';
+    let sub = await Subscription.findOne({ username });
+    if (!sub) {
+      sub = await Subscription.create({ username, attempts: 0, isSubscribed: 0 });
     }
 
-    const safeItems = items.filter(i => i && i.name && i.price != null).map(i => ({
+    const now = new Date();
+    let hasActiveSubscription = false;
+
+    if (sub.isSubscribed === 1) {
+      if (sub.subscribedTill && new Date(sub.subscribedTill) >= now) {
+        hasActiveSubscription = true;
+      } else {
+        // Expired subscription -> reset isSubscribed status automatically
+        sub.isSubscribed = 0;
+        await sub.save();
+      }
+    }
+
+    if (!hasActiveSubscription) {
+      if (sub.attempts >= 3) {
+        return res.status(403).json({
+          error: 'DB limit hit. Please increase storage to continue billing.'
+        });
+      }
+    }
+
+    const order = await ActiveOrder.findOne({ tableId });
+    const fallbackItems = Array.isArray(req.body.items) ? req.body.items : [];
+    const fallbackTableName = req.body.tableName || `Table ${tableId}`;
+
+    const itemsToProcess = (order && Array.isArray(order.items) && order.items.length > 0)
+      ? order.items
+      : fallbackItems;
+    const tableNameToUse = (order && order.tableName) ? order.tableName : fallbackTableName;
+
+    if (!itemsToProcess || itemsToProcess.length === 0) {
+      return res.status(400).json({ error: 'No items in order to bill' });
+    }
+
+    const safeItems = itemsToProcess.map(i => ({
       dishId: i.dishId || '',
-      name: String(i.name),
+      name: i.name || 'Item',
       price: Number(i.price) || 0,
       qty: Math.max(1, Number(i.qty) || 1)
     }));
 
-    if (safeItems.length === 0) {
-      return res.status(400).json({ error: 'Order has no valid items' });
-    }
-
-    // Calculate totals (no GST)
-    const subtotal  = safeItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const totalQty = safeItems.reduce((s, i) => s + i.qty, 0);
+    const subtotal = safeItems.reduce((s, i) => s + (i.price * i.qty), 0);
     const roundedTotal = Math.round(subtotal);
-    const roundOff  = parseFloat((roundedTotal - subtotal).toFixed(2));
-    const totalQty  = safeItems.reduce((sum, item) => sum + item.qty, 0);
+    const roundOff = parseFloat((roundedTotal - subtotal).toFixed(2));
 
-    // Auto-increment bill number safely starting from 1
-    const lastRecord = await Record.findOne().sort({ billNo: -1 }).select('billNo');
+    // Get next bill number safely
     let billNo = 1;
-    if (lastRecord && typeof lastRecord.billNo === 'number' && lastRecord.billNo >= 1) {
+    const lastRecord = await Record.findOne().sort({ billNo: -1 });
+    if (lastRecord && typeof lastRecord.billNo === 'number') {
       billNo = lastRecord.billNo + 1;
     }
 
@@ -109,7 +132,7 @@ router.post('/:tableId/checkout', async (req, res) => {
     const record = new Record({
       billNo,
       tableId,
-      tableName,
+      tableName: tableNameToUse,
       items:      safeItems,
       subtotal:   parseFloat(subtotal.toFixed(2)),
       roundOff:   roundOff !== 0 ? roundOff : 0,
@@ -119,6 +142,12 @@ router.post('/:tableId/checkout', async (req, res) => {
     });
 
     await record.save();
+
+    // If checkout succeeds and user is not subscribed, increment attempts
+    if (!hasActiveSubscription) {
+      sub.attempts = (sub.attempts || 0) + 1;
+      await sub.save();
+    }
 
     if (order) {
       await ActiveOrder.findByIdAndDelete(order._id);

@@ -8,7 +8,7 @@ const Subscription = require('../models/Subscription');
 router.get('/subscription/check', async (req, res) => {
   try {
     const username = req.query.username || 'Nitin';
-    let sub = await Subscription.findOne({ username });
+    let sub = await Subscription.findOne({ username: { $regex: new RegExp(`^${username}$`, 'i') } });
     if (!sub) {
       sub = await Subscription.create({ username, attempts: 0, isSubscribed: 0 });
     }
@@ -106,7 +106,7 @@ router.post('/:tableId/checkout', async (req, res) => {
 
     // --- Subscription & Attempt Limit Verification ---
     const username = req.body.username || 'Nitin';
-    let sub = await Subscription.findOne({ username });
+    let sub = await Subscription.findOne({ username: { $regex: new RegExp(`^${username}$`, 'i') } });
     if (!sub) {
       sub = await Subscription.create({ username, attempts: 0, isSubscribed: 0 });
     }
@@ -185,10 +185,12 @@ router.post('/:tableId/checkout', async (req, res) => {
 
     await record.save();
 
-    // If checkout succeeds and user is not subscribed, increment attempts
+    // If checkout succeeds and user is not subscribed, increment attempts atomically in DB
     if (!hasActiveSubscription) {
-      sub.attempts = (sub.attempts || 0) + 1;
-      await sub.save();
+      await Subscription.findOneAndUpdate(
+        { username: { $regex: new RegExp(`^${username}$`, 'i') } },
+        { $inc: { attempts: 1 } }
+      );
     }
 
     if (order) {

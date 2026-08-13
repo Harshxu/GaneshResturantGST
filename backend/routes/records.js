@@ -34,4 +34,26 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// DELETE record by MongoDB _id or billNo
+router.delete('/:id', async (req, res) => {
+  try {
+    const target = req.params.id;
+    let deleted;
+
+    if (/^\d+$/.test(target)) {
+      deleted = await Record.findOneAndDelete({ billNo: Number(target) });
+    } else {
+      deleted = await Record.findByIdAndDelete(target);
+    }
+
+    if (!deleted) {
+      return res.status(404).json({ error: 'Bill record not found' });
+    }
+
+    res.json({ message: 'Bill record deleted successfully', deleted });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

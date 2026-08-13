@@ -455,6 +455,28 @@ input::placeholder { color: var(--text-subtle); }
 .dish-item-price { color: var(--brand-orange); font-weight: 900; font-size: 1.1rem; margin-top: 4px; }
 
 /* ===== REPORTS TAB ===== */
+.report-filter {
+  padding: 24px 30px;
+  margin-bottom: 28px;
+}
+.report-filter .filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.report-filter .form-group {
+  flex: 1;
+  min-width: 220px;
+  max-width: 320px;
+}
+.report-filter .filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 1px;
+}
+
 .report-summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

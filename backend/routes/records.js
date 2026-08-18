@@ -2,11 +2,20 @@ const express = require('express');
 const router  = express.Router();
 const Record  = require('../models/Record');
 
-// GET records — optionally filter by date range
+// GET records — optionally filter by date range, dealerid, and tableId
 router.get('/', async (req, res) => {
   try {
-    const { from, to } = req.query;
+    const { from, to, dealerid, tableId } = req.query;
     const query = {};
+
+    if (dealerid && dealerid.trim()) {
+      // Support matching dealerid or legacy records where dealerid is not set
+      query.$or = [{ dealerid: dealerid.trim() }, { dealerid: { $exists: false } }, { dealerid: '' }];
+    }
+
+    if (tableId && tableId.trim()) {
+      query.tableId = tableId.trim();
+    }
 
     if (from && to) {
       const fromDate = new Date(from);

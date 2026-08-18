@@ -17,6 +17,11 @@ let currentOrderItems = [];   // Live editing items for open modal
 let currentCatFilter  = 'All';
 let reportData        = [];   // Loaded report records
 
+// ===== SESSION: Dealer & User Info =====
+function getSession(key, fallback = '') {
+  return sessionStorage.getItem(key) || fallback;
+}
+
 // ===== AUTH GUARD =====
 if (sessionStorage.getItem('isLoggedIn') !== 'true') {
   window.location.href = 'login.html';
@@ -33,6 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDishForm();
   initReports();
   initSettings();
+  populateDealerInfo();   // Populate dynamic user/dealer info from session
 
   // Initial data load
   loadTables().then(() => loadActiveOrders());
@@ -54,6 +60,26 @@ function startClock() {
   };
   update();
   setInterval(update, 1000);
+}
+
+// ============================================================
+//   DYNAMIC DEALER INFO
+// ============================================================
+function populateDealerInfo() {
+  // Header: username
+  const displayName = document.getElementById('displayUserName');
+  if (displayName) displayName.textContent = getSession('fullname', getSession('username', 'User'));
+
+  // Settings tab: restaurant details
+  const nameEl    = document.getElementById('infoRestaurantName');
+  const addrEl    = document.getElementById('infoRestaurantAddress');
+  const phoneEl   = document.getElementById('infoRestaurantPhone');
+  const fssaiEl   = document.getElementById('infoFssai');
+
+  if (nameEl)  nameEl.textContent  = getSession('dealername',  'N/A');
+  if (addrEl)  addrEl.textContent  = getSession('address',     'N/A');
+  if (phoneEl) phoneEl.textContent = getSession('dealerphone', getSession('phonenumber', 'N/A'));
+  if (fssaiEl) fssaiEl.textContent = getSession('fssainumber', 'N/A');
 }
 
 // ============================================================
@@ -109,7 +135,8 @@ function showToast(msg, type = 'info') {
 
 async function loadTables() {
   try {
-    const res = await callAPI('GET', '/settings');
+    const dealerid = getSession('dealerid', '1');
+    const res = await callAPI('GET', `/settings?dealerid=${encodeURIComponent(dealerid)}`);
     tables = Array.isArray(res) ? res : [];
     renderTableCards();
   } catch (e) {
@@ -484,10 +511,15 @@ async function generateBill() {
 
   try {
     const username = sessionStorage.getItem('username') || 'Nitin';
+    const userid   = sessionStorage.getItem('userid') || '1';
+    const dealerid = sessionStorage.getItem('dealerid') || '1';
+
     const bill = await callAPI('POST', `/billing/${targetTableId}/checkout`, {
       items: targetItems,
       tableName: targetTableName,
-      username: username
+      username: username,
+      userid: userid,
+      dealerid: dealerid
     });
 
     if (!bill) {
@@ -544,6 +576,17 @@ function buildBillHTML(bill) {
   const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
   const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
 
+  // Dynamic dealer info from session
+  const dealerName  = getSession('dealername',  'Restaurant');
+  const address     = getSession('address',     '');
+  const dealerPhone = getSession('dealerphone', '');
+  const fssai       = getSession('fssainumber', '');
+
+  // Split address into two lines for narrow receipt
+  const addrParts = address.split(',');
+  const addrLine1 = addrParts.slice(0, 2).join(',').trim();
+  const addrLine2 = addrParts.slice(2).join(',').trim();
+
   const itemRows = items.map((item, i) => `
     <div style="display:flex;gap:2px;margin-bottom:3px;">
       <span style="min-width:18px;text-align:right;flex-shrink:0;">${i + 1}</span>
@@ -561,18 +604,17 @@ function buildBillHTML(bill) {
       </div>`
     : '';
 
-  const subtotal = Number(bill.subtotal) || 0;
+  const subtotal   = Number(bill.subtotal)   || 0;
   const grandTotal = Number(bill.grandTotal) || 0;
-  const totalQty = Number(bill.totalQty) || 0;
-  const tableName = bill.tableName || 'Dine In';
-  const billNo = bill.billNo || 1;
+  const totalQty   = Number(bill.totalQty)   || 0;
+  const tableName  = bill.tableName || 'Dine In';
+  const billNo     = bill.billNo || 1;
 
   return `
-    <div style="text-align:center;font-size:11px;font-weight:bold;letter-spacing:0.5px;">LALKOTHI WALE</div>
-    <div style="text-align:center;font-size:15px;font-weight:bold;color:#0b2545;letter-spacing:1px;margin-bottom:2px;">GANESH RESTAURANT</div>
-    <div style="text-align:center;font-size:10px;">S-48, Nursery Circle, Vaishali</div>
-    <div style="text-align:center;font-size:10px;">Nagar Yojna, Jaipur - 302021</div>
-    <div style="text-align:center;font-size:10.5px;font-weight:600;">Mobile: 9359424804</div>
+    <div style="text-align:center;font-size:15px;font-weight:bold;color:#0b2545;letter-spacing:1px;margin-bottom:2px;">${dealerName}</div>
+    ${addrLine1 ? `<div style="text-align:center;font-size:10px;">${addrLine1}</div>` : ''}
+    ${addrLine2 ? `<div style="text-align:center;font-size:10px;">${addrLine2}</div>` : ''}
+    ${dealerPhone ? `<div style="text-align:center;font-size:10.5px;font-weight:600;">Mobile: ${dealerPhone}</div>` : ''}
     <div style="border-top:1px dashed #000;margin:7px 0;"></div>
     <div style="display:flex;justify-content:space-between;font-size:10.5px;">
       <span>Date: ${dateStr} ${timeStr}</span>
@@ -594,7 +636,7 @@ function buildBillHTML(bill) {
       <span>Total Qty: <strong>${totalQty}</strong></span>
       <div style="text-align:right;">
         <div style="display:flex;justify-content:flex-end;gap:16px;">
-          <span>Sub Total</span><span><strong>₹${subtotal.toFixed(2)}</strong></span>
+          <span>Sub Total</span><span><strong>&#8377;${subtotal.toFixed(2)}</strong></span>
         </div>
         ${roundOffLine}
       </div>
@@ -602,10 +644,10 @@ function buildBillHTML(bill) {
     <div style="border-top:1px solid #000;margin:6px 0;"></div>
     <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:bold;">
       <span>Grand Total</span>
-      <span>₹${grandTotal}.00</span>
+      <span>&#8377;${grandTotal}.00</span>
     </div>
     <div style="border-top:1px dashed #000;margin:8px 0;"></div>
-    <div style="text-align:center;font-size:10px;">FSSAI Lic No.: 12226026000736</div>
+    ${fssai ? `<div style="text-align:center;font-size:10px;">FSSAI Lic No.: ${fssai}</div>` : ''}
     <div style="text-align:center;font-size:11px;font-weight:bold;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>`;
 }
 
@@ -616,6 +658,17 @@ function printBill(bill) {
   const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
   const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
+
+  // Dynamic dealer info from session
+  const dealerName  = getSession('dealername',  'Restaurant');
+  const address     = getSession('address',     '');
+  const dealerPhone = getSession('dealerphone', '');
+  const fssai       = getSession('fssainumber', '');
+
+  // Split address into two lines for narrow receipt
+  const addrParts = address.split(',');
+  const addrLine1 = addrParts.slice(0, 2).join(',').trim();
+  const addrLine2 = addrParts.slice(2).join(',').trim();
 
   const itemRows = items.map((item, i) => `
     <tr>
@@ -634,17 +687,17 @@ function printBill(bill) {
       <td style="text-align:right;font-size:10px;">${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</td>
     </tr>` : '';
 
-  const subtotal = Number(bill.subtotal) || 0;
+  const subtotal   = Number(bill.subtotal)   || 0;
   const grandTotal = Number(bill.grandTotal) || 0;
-  const totalQty = Number(bill.totalQty) || 0;
-  const tableName = bill.tableName || 'Dine In';
-  const billNo = bill.billNo || 1;
+  const totalQty   = Number(bill.totalQty)   || 0;
+  const tableName  = bill.tableName || 'Dine In';
+  const billNo     = bill.billNo || 1;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<title>Bill #${billNo} — Ganesh Restaurant</title>
+<title>Bill #${billNo} — ${dealerName}</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body {
@@ -673,11 +726,10 @@ function printBill(bill) {
 </style>
 </head>
 <body>
-<div class="c b" style="font-size:10px;">LALKOTHI WALE</div>
-<div class="c b" style="font-size:15px;letter-spacing:.5px;">GANESH RESTAURANT</div>
-<div class="c" style="font-size:10px;">S-48, Nursery Circle, Vaishali</div>
-<div class="c" style="font-size:10px;">Nagar Yojna, Jaipur - 302021</div>
-<div class="c" style="font-size:10.5px;font-weight:600;">Mobile: 9359424804</div>
+<div class="c b" style="font-size:15px;letter-spacing:.5px;">${dealerName}</div>
+${addrLine1 ? `<div class="c" style="font-size:10px;">${addrLine1}</div>` : ''}
+${addrLine2 ? `<div class="c" style="font-size:10px;">${addrLine2}</div>` : ''}
+${dealerPhone ? `<div class="c" style="font-size:10.5px;font-weight:600;">Mobile: ${dealerPhone}</div>` : ''}
 <div class="dsh"></div>
 <div class="row" style="font-size:10.5px;">
   <span>Date: ${dateStr} ${timeStr}</span>
@@ -702,7 +754,7 @@ function printBill(bill) {
   <tr>
     <td style="font-size:10.5px;">Total Qty: <strong>${totalQty}</strong></td>
     <td style="text-align:right;font-size:10.5px;">Sub Total</td>
-    <td style="text-align:right;font-size:10.5px;width:55px;"><strong>₹${subtotal.toFixed(2)}</strong></td>
+    <td style="text-align:right;font-size:10.5px;width:55px;"><strong>&#8377;${subtotal.toFixed(2)}</strong></td>
   </tr>
   ${roundOffRow}
 </table>
@@ -712,7 +764,7 @@ function printBill(bill) {
   <span>&#8377;${grandTotal}.00</span>
 </div>
 <div class="dsh"></div>
-<div class="c" style="font-size:10px;">FSSAI Lic No.: 12226026000736</div>
+${fssai ? `<div class="c" style="font-size:10px;">FSSAI Lic No.: ${fssai}</div>` : ''}
 <div class="c b" style="font-size:11px;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>
 </body>
 </html>`;
@@ -733,7 +785,9 @@ function printBill(bill) {
 // ============================================================
 async function loadDishes() {
   try {
-    const res = await callAPI('GET', '/dishes');
+    const dealerid = getSession('dealerid');
+    const endpoint = dealerid ? `/dishes?dealerid=${encodeURIComponent(dealerid)}` : '/dishes';
+    const res = await callAPI('GET', endpoint);
     dishes = Array.isArray(res) ? res : [];
     renderDishList();
     updateCategoryDatalist();
@@ -779,10 +833,11 @@ function renderDishList() {
               <div>
                 <div class="dish-item-name">${d.name || ''}</div>
                 <div class="dish-item-price">₹${d.price || 0}</div>
+                ${d.dealerid ? `<div style="font-size:0.7rem;color:var(--text-40);margin-top:2px;">Dealer: ${d.dealerid}</div>` : '<div style="font-size:0.7rem;color:#f59e0b;margin-top:2px;">⚠️ Unassigned</div>'}
               </div>
               <div class="dish-item-actions">
                 <button class="btn-icon" 
-                  onclick="editDish('${d._id}','${escapeAttr(d.name || '')}',${d.price || 0},'${escapeAttr(d.category||'General')}')"
+                  onclick="editDish('${d._id}','${escapeAttr(d.name || '')}',${d.price || 0},'${escapeAttr(d.category||'General')}','${escapeAttr(d.dealerid||'')}')"
                   title="Edit" aria-label="Edit ${d.name || ''}">✏️</button>
                 <button class="btn-icon delete"
                   onclick="deleteDish('${d._id}','${escapeAttr(d.name || '')}')"
@@ -848,21 +903,25 @@ function resetDishForm() {
   if (nameEl) nameEl.value = '';
   if (priceEl) priceEl.value = '';
   if (catEl) catEl.value = '';
+  const dealerIdEl = document.getElementById('editDishDealerid');
+  if (dealerIdEl) dealerIdEl.value = '';
   if (titleEl) titleEl.textContent = 'Add New Dish';
 }
 
-function editDish(id, name, price, category) {
+function editDish(id, name, price, category, dealerid) {
   const idEl = document.getElementById('editDishId');
   const nameEl = document.getElementById('dishName');
   const priceEl = document.getElementById('dishPrice');
   const catEl = document.getElementById('dishCategory');
   const titleEl = document.getElementById('dishFormTitle');
   const formEl = document.getElementById('dishForm');
+  const dealerIdEl = document.getElementById('editDishDealerid');
 
   if (idEl) idEl.value = id;
   if (nameEl) nameEl.value = name;
   if (priceEl) priceEl.value = price;
   if (catEl) catEl.value = category;
+  if (dealerIdEl) dealerIdEl.value = dealerid || '';
   if (titleEl) titleEl.textContent = 'Edit Dish';
   if (formEl) formEl.style.display = 'block';
   switchTab('dishes');
@@ -874,21 +933,24 @@ async function saveDish() {
   const priceEl = document.getElementById('dishPrice');
   const catEl = document.getElementById('dishCategory');
   const editIdEl = document.getElementById('editDishId');
+  const dealerIdEl = document.getElementById('editDishDealerid');
 
   const name     = nameEl ? nameEl.value.trim() : '';
   const price    = priceEl ? parseFloat(priceEl.value) : 0;
   const category = (catEl ? catEl.value.trim() : '') || 'General';
   const editId   = editIdEl ? editIdEl.value : '';
+  // Use the hidden dealerid field if set, otherwise fall back to logged-in dealer
+  const dealerid = (dealerIdEl && dealerIdEl.value) ? dealerIdEl.value : getSession('dealerid', '');
 
   if (!name) { showToast('Enter dish name', 'error'); return; }
   if (isNaN(price) || price < 0) { showToast('Enter valid price', 'error'); return; }
 
   try {
     if (editId) {
-      await callAPI('PUT', `/dishes/${editId}`, { name, price, category });
+      await callAPI('PUT', `/dishes/${editId}`, { name, price, category, dealerid });
       showToast(`"${name}" updated!`, 'success');
     } else {
-      await callAPI('POST', '/dishes', { name, price, category });
+      await callAPI('POST', '/dishes', { name, price, category, dealerid });
       showToast(`"${name}" added!`, 'success');
     }
     const formEl = document.getElementById('dishForm');
@@ -940,7 +1002,8 @@ async function loadReport() {
 
   try {
     if (btnLoad) btnLoad.textContent = '⏳ Loading…';
-    const res = await callAPI('GET', `/records?from=${from}&to=${to}`);
+    const dealerid = getSession('dealerid', '1');
+    const res = await callAPI('GET', `/records?from=${from}&to=${to}&dealerid=${encodeURIComponent(dealerid)}`);
     reportData = Array.isArray(res) ? res : [];
     renderReportTable();
     if (btnDownload) btnDownload.disabled = reportData.length === 0;
@@ -1101,7 +1164,8 @@ function initSettings() {
 
 async function loadTablesList() {
   try {
-    const res = await callAPI('GET', '/settings');
+    const dealerid = getSession('dealerid', '1');
+    const res = await callAPI('GET', `/settings?dealerid=${encodeURIComponent(dealerid)}`);
     tables = Array.isArray(res) ? res : [];
     renderTablesList();
   } catch (e) {
@@ -1141,8 +1205,9 @@ async function addTable() {
   if (!name) { showToast('Enter table name', 'error'); return; }
 
   const tableId = 'T' + Date.now();
+  const dealerid = getSession('dealerid', '1');
   try {
-    await callAPI('POST', '/settings', { tableId, name, capacity });
+    await callAPI('POST', '/settings', { tableId, name, capacity, dealerid });
     if (nameEl) nameEl.value = '';
     if (capEl) capEl.value = '';
     await loadTablesList();

@@ -46,41 +46,101 @@ if (toggleBtn && pwInput) {
 }
 
 if (loginForm) {
-  loginForm.addEventListener('submit', (e) => {
+  loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const userVal = usernameInput ? usernameInput.value.trim() : '';
     const passVal = pwInput ? pwInput.value.trim() : '';
 
+    if (!userVal || !passVal) {
+      if (errorMsg) { errorMsg.textContent = 'Please enter username and password.'; errorMsg.style.display = 'block'; }
+      return;
+    }
+
     if (errorMsg) errorMsg.style.display = 'none';
     isSubmitting = true;
-    if (loginBtn) loginBtn.textContent = 'Verifying...';
+    if (loginBtn) { loginBtn.textContent = 'Verifying…'; loginBtn.disabled = true; }
 
-    setTimeout(() => {
-      isSubmitting = false;
-      if (userVal === 'Nitin' && passVal === 'Nitin@777') {
-        isSuccess = true;
-        isError = false;
-        sessionStorage.setItem('isLoggedIn', 'true');
-        sessionStorage.setItem('username', 'Nitin');
+    try {
+      const res = await fetch(`/api/auth/getUserInfo?username=${encodeURIComponent(userVal)}`);
+      const data = await res.json();
 
-        if (loginBtn) {
-          loginBtn.textContent = '✓ Access Granted';
-          loginBtn.style.background = '#2a9d5c';
-        }
-        setTimeout(() => {
-          window.location.href = 'index.html';
-        }, 600);
-      } else {
+      // User not found in DB
+      if (res.status === 404) {
+        throw new Error('invalid_credentials');
+      }
+
+      // Inactive user — show dedicated popup
+      if (data.isactive === false) {
         isError = true;
         isSuccess = false;
-        if (loginBtn) loginBtn.textContent = 'Log In';
-        if (errorMsg) errorMsg.style.display = 'block';
-        if (pwInput) pwInput.style.borderBottomColor = '#e63946';
-        if (usernameInput) usernameInput.style.borderBottomColor = '#e63946';
+        if (loginBtn) { loginBtn.textContent = 'Log In'; loginBtn.disabled = false; }
+        // Show inline inactive message
+        if (errorMsg) {
+          errorMsg.textContent = '🚫 Your account is inactive. Please contact admin.';
+          errorMsg.style.display = 'block';
+          errorMsg.style.color = '#e07b00';
+        }
+        if (usernameInput) usernameInput.style.borderBottomColor = '#e07b00';
+        if (pwInput) pwInput.style.borderBottomColor = '#e07b00';
+        return;
       }
-    }, 600);
+
+      // Wrong password (client-side check against DB password)
+      if (data.password !== passVal) {
+        throw new Error('invalid_credentials');
+      }
+
+      // ✅ Login success — store session data
+      isSuccess = true;
+      isError = false;
+
+      sessionStorage.setItem('isLoggedIn',   'true');
+      sessionStorage.setItem('username',     data.username);
+      sessionStorage.setItem('fullname',     data.fullname     || data.username);
+      sessionStorage.setItem('dealerid',     data.dealerid     || '');
+      sessionStorage.setItem('dealername',   data.dealername   || '');
+      sessionStorage.setItem('address',      data.address      || '');
+      sessionStorage.setItem('fssainumber',  data.fssainumber  || '');
+      sessionStorage.setItem('dealerphone',  data.dealerphone  || '');
+
+      // Remember me — also persist to localStorage if checked
+      const rememberEl = document.getElementById('remember');
+      if (rememberEl && rememberEl.checked) {
+        localStorage.setItem('rememberedUsername', data.username);
+      } else {
+        localStorage.removeItem('rememberedUsername');
+      }
+
+      if (loginBtn) {
+        loginBtn.textContent = '✓ Access Granted';
+        loginBtn.style.background = '#2a9d5c';
+      }
+      setTimeout(() => { window.location.href = 'index.html'; }, 600);
+
+    } catch (err) {
+      isError = true;
+      isSuccess = false;
+      if (loginBtn) { loginBtn.textContent = 'Log In'; loginBtn.disabled = false; }
+      if (errorMsg) {
+        errorMsg.textContent = 'Invalid username or password';
+        errorMsg.style.color = '#e63946';
+        errorMsg.style.display = 'block';
+      }
+      if (pwInput) pwInput.style.borderBottomColor = '#e63946';
+      if (usernameInput) usernameInput.style.borderBottomColor = '#e63946';
+    }
   });
 }
+
+// Pre-fill remembered username on load
+window.addEventListener('load', () => {
+  const remembered = localStorage.getItem('rememberedUsername');
+  if (remembered && usernameInput) {
+    usernameInput.value = remembered;
+    const rememberEl = document.getElementById('remember');
+    if (rememberEl) rememberEl.checked = true;
+  }
+});
 
 window.addEventListener('mousemove', (e) => {
   const rect = canvas.getBoundingClientRect();

@@ -32,8 +32,8 @@
     <div class="header-right">
       <div class="live-clock" id="liveClock" aria-live="polite"></div>
       <div class="user-badge" style="display:flex;align-items:center;gap:6px;background:#f1f5f9;padding:6px 12px;border-radius:9999px;font-size:0.85rem;font-weight:700;color:var(--text-main);border:1px solid #cbd5e1;">
-        <span>👤 Nitin</span>
-        <button id="btnLogout" onclick="sessionStorage.clear();window.location.href='login.html';" style="background:none;border:none;cursor:pointer;font-size:0.85rem;padding:0 0 0 6px;color:#dc2626;font-weight:800;" title="Log Out">🚪 Logout</button>
+        <span>👤 <span id="displayUserName">...</span></span>
+        <button id="btnLogout" onclick="sessionStorage.clear();localStorage.removeItem('rememberedUsername');window.location.href='login.html';" style="background:none;border:none;cursor:pointer;font-size:0.85rem;padding:0 0 0 6px;color:#dc2626;font-weight:800;" title="Log Out">🚪 Logout</button>
       </div>
       <div class="connection-dot" id="connectionDot" title="Server Status">
         <span class="dot-pulse"></span>
@@ -118,6 +118,7 @@
           <button class="btn-ghost" id="btnCancelDish">Cancel</button>
         </div>
         <input type="hidden" id="editDishId" />
+        <input type="hidden" id="editDishDealerid" />
       </div>
 
       <!-- Dishes grouped by category -->
@@ -222,25 +223,25 @@
           <div id="tablesList" class="settings-list" aria-label="Tables list"></div>
         </div>
 
-        <!-- Restaurant Info -->
+        <!-- Restaurant Info (populated dynamically from dealersmaster) -->
         <div class="glass-card settings-card">
           <h3 class="settings-card-title">🏪 Restaurant Details</h3>
           <div class="info-grid">
             <div class="info-row">
               <span class="info-key">Name</span>
-              <span class="info-val">Ganesh Restaurant (Lalkothi Wale)</span>
+              <span class="info-val" id="infoRestaurantName">—</span>
             </div>
             <div class="info-row">
               <span class="info-key">Address</span>
-              <span class="info-val">S-48, Nursery Circle, Vaishali Nagar Yojna, Jaipur, Rajasthan - 302021</span>
+              <span class="info-val" id="infoRestaurantAddress">—</span>
             </div>
             <div class="info-row">
               <span class="info-key">Mobile</span>
-              <span class="info-val">9359424804</span>
+              <span class="info-val" id="infoRestaurantPhone">—</span>
             </div>
             <div class="info-row">
               <span class="info-key">FSSAI No.</span>
-              <span class="info-val">12226026000736</span>
+              <span class="info-val" id="infoFssai">—</span>
             </div>
             <div class="info-row">
               <span class="info-key">Printer</span>

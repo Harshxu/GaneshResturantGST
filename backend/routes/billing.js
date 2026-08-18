@@ -171,10 +171,16 @@ router.post('/:tableId/checkout', async (req, res) => {
       billNo = (maxRec && maxRec.billNo ? maxRec.billNo : billNo) + 1;
     }
 
+    const dealerid = (req.body.dealerid || '1').toString().trim();
+    const userid   = (req.body.userid || '1').toString().trim();
+
     const record = new Record({
       billNo,
       tableId,
       tableName: tableNameToUse,
+      dealerid,
+      userid,
+      username,
       items:      safeItems,
       subtotal:   parseFloat(subtotal.toFixed(2)),
       roundOff:   roundOff !== 0 ? roundOff : 0,

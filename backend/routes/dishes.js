@@ -2,17 +2,27 @@ const express = require('express');
 const router  = express.Router();
 const Dish    = require('../models/Dish');
 
-// GET all active dishes
+// GET all active dishes — filter by dealerid if provided
+// If dealerid is provided: return dishes for that dealer + dishes with no dealerid assigned (unassigned/global dishes)
+// If no dealerid: return all active dishes (admin/backward compat)
 router.get('/', async (req, res) => {
   try {
-    const dishes = await Dish.find({ active: true }).sort({ category: 1, name: 1 });
+    const { dealerid } = req.query;
+    let query = { active: true };
+
+    if (dealerid && dealerid.trim()) {
+      // Return dishes belonging to this dealer OR dishes not yet assigned to any dealer
+      query = { active: true, $or: [{ dealerid: dealerid.trim() }, { dealerid: '' }, { dealerid: { $exists: false } }] };
+    }
+
+    const dishes = await Dish.find(query).sort({ category: 1, name: 1 });
     res.json(dishes);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST add new dish
+// POST add new dish — accepts dealerid in body
 router.post('/', async (req, res) => {
   try {
     const dish = new Dish(req.body);

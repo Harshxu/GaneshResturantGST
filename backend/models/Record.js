@@ -4,6 +4,9 @@ const recordSchema = new mongoose.Schema({
   billNo:    { type: Number, required: true, unique: true },
   tableId:   { type: String, required: true },
   tableName: { type: String, required: true },
+  dealerid:  { type: String, default: '1', trim: true },
+  userid:    { type: String, default: '1', trim: true },
+  username:  { type: String, default: 'Nitin', trim: true },
   items: [{
     dishId: { type: String },
     name:   { type: String, required: true },

@@ -3,6 +3,7 @@ const cors       = require('cors');
 const path       = require('path');
 const connectDB  = require('./db');
 
+const authRouter     = require('./routes/auth');
 const dishesRouter   = require('./routes/dishes');
 const billingRouter  = require('./routes/billing');
 const recordsRouter  = require('./routes/records');
@@ -21,6 +22,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 // API Routes
+app.use('/api/auth',     authRouter);
 app.use('/api/dishes',   dishesRouter);
 app.use('/api/billing',  billingRouter);
 app.use('/api/records',  recordsRouter);

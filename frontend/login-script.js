@@ -140,6 +140,29 @@ window.addEventListener('load', () => {
     const rememberEl = document.getElementById('remember');
     if (rememberEl) rememberEl.checked = true;
   }
+
+  // Register Modal Handlers
+  const btnOpenModal = document.getElementById('btnOpenRegisterModal');
+  const btnCloseModal = document.getElementById('btnCloseRegisterModal');
+  const regModal = document.getElementById('registerModal');
+
+  if (btnOpenModal && regModal) {
+    btnOpenModal.addEventListener('click', () => {
+      regModal.style.display = 'flex';
+    });
+  }
+  if (btnCloseModal && regModal) {
+    btnCloseModal.addEventListener('click', () => {
+      regModal.style.display = 'none';
+    });
+  }
+  if (regModal) {
+    regModal.addEventListener('click', (e) => {
+      if (e.target === regModal) {
+        regModal.style.display = 'none';
+      }
+    });
+  }
 });
 
 window.addEventListener('mousemove', (e) => {

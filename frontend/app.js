@@ -38,12 +38,33 @@ document.addEventListener('DOMContentLoaded', () => {
   initDishForm();
   initReports();
   initSettings();
+  initDocModal();
   populateDealerInfo();   // Populate dynamic user/dealer info from session
 
   // Initial data load
   loadTables().then(() => loadActiveOrders());
   loadDishes();
 });
+
+// ============================================================
+//   DOCUMENTATION / USER GUIDE MODAL
+// ============================================================
+function initDocModal() {
+  const btnHeader = document.getElementById('btnOpenDocHeader');
+  if (btnHeader) {
+    btnHeader.addEventListener('click', openDocModal);
+  }
+}
+
+function openDocModal() {
+  const modal = document.getElementById('docModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeDocModal() {
+  const modal = document.getElementById('docModal');
+  if (modal) modal.style.display = 'none';
+}
 
 // ============================================================
 //   CLOCK

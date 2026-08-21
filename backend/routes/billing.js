@@ -74,22 +74,47 @@ router.post('/:tableId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid table ID' });
     }
 
-    const { items, tableName } = req.body || {};
+    const { items, tableName, isBulk } = req.body || {};
     const safeTableName = tableName || `Table ${tableId}`;
     const safeItems = Array.isArray(items)
       ? items.filter(i => i && i.name && i.price != null).map(i => ({
           dishId: i.dishId || '',
           name: i.name,
           price: Number(i.price) || 0,
-          qty: Math.max(1, Number(i.qty) || 1)
+          qty: Math.max(1, Number(i.qty) || 1),
+          printedQty: Number(i.printedQty) || 0
         }))
       : [];
 
+    const updateData = { items: safeItems, tableName: safeTableName, updatedAt: new Date() };
+    if (typeof isBulk === 'boolean') updateData.isBulk = isBulk;
+
     const order = await ActiveOrder.findOneAndUpdate(
       { tableId },
-      { $set: { items: safeItems, tableName: safeTableName, updatedAt: new Date() } },
+      { $set: updateData },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
+    res.json(order);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// POST mark KOT printed (syncs printedQty with qty)
+router.post('/:tableId/kot-printed', async (req, res) => {
+  try {
+    const tableId = req.params.tableId;
+    const order = await ActiveOrder.findOne({ tableId });
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach(item => {
+        item.printedQty = item.qty;
+      });
+    }
+    order.kotNumber = (order.kotNumber || 1) + 1;
+    order.updatedAt = new Date();
+    await order.save();
     res.json(order);
   } catch (err) {
     res.status(400).json({ error: err.message });

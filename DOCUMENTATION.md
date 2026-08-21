@@ -10,9 +10,10 @@ Welcome to the official documentation for the **Ganesh Restaurant Billing System
 3. [Table Management (Tables & Dealer Mapping)](#3-table-management)
 4. [Dish / Menu Management](#4-dish--menu-management)
 5. [Taking Orders & Generating Bills](#5-taking-orders--generating-bills)
-6. [Thermal Bill Printing (EPSON / POS Printers)](#6-thermal-bill-printing)
-7. [Sales Reports & Tally Excel Export](#7-sales-reports--tally-excel-export)
-8. [Admin Guide: Adding Users & Dealers in MongoDB](#8-admin-guide-adding-users--dealers)
+6. [KOT (Kitchen Order Ticket) & Bulk Orders](#6-kot-kitchen-order-ticket--bulk-orders)
+7. [Thermal Bill & KOT Printing](#7-thermal-bill--kot-printing)
+8. [Sales Reports & Tally Excel Export](#8-sales-reports--tally-excel-export)
+9. [Admin Guide: Adding Users & Dealers in MongoDB](#9-admin-guide-adding-users--dealers)
 
 ---
 
@@ -106,9 +107,23 @@ Manage your food and beverage catalog with real-time pricing and categories.
 
 ---
 
-## 6. Thermal Bill Printing
+## 6. 🍳 KOT (Kitchen Order Ticket) & Bulk Orders
 
-The system is pre-configured for standard POS thermal receipt printers (such as **EPSON TM-T82X / 72mm - 80mm thermal rolls**).
+The **🍳 KOT / Bulk** tab is a dedicated workspace for managing large orders, banquets, parties, and kitchen dispatch without mixing with regular table billing.
+
+### Key Capabilities:
+- **Chef Slips (NO Prices)**: Prints clear, bold kitchen tickets with only the **Dish Name & Quantity** so the kitchen focuses solely on preparation without seeing financial pricing.
+- **Smart Incremental Printing**:
+  - **🍳 Print New Items**: When extra dishes are ordered mid-meal, this prints a ticket with *only the newly added items* (e.g. `+2 Butter Naan`) so the chef knows exactly what new dishes to prepare.
+  - **🔄 Reprint All**: Prints the complete consolidated list of all items ordered so far.
+- **Dynamic Bulk Order Slots**: Pre-loaded with **Bulk Order 1, 2, 3, 4** and allows adding custom party/token names (e.g. `Birthday Party`, `Hall Banquet`) on the fly.
+- **Final Checkout**: When the bulk order is complete, click **🖨️ Generate Bill** to print the final customer invoice with full prices, totals, and save to sales history.
+
+---
+
+## 7. Thermal Bill & KOT Printing
+
+The system is pre-configured for standard POS thermal receipt printers (such as **EPSON TM-T82 / M352A / 72mm - 80mm thermal rolls**).
 
 ### How to Print:
 1. When the **Bill Preview** modal opens after checkout (or from Reports), click **🖨️ Print Bill**.
@@ -123,7 +138,7 @@ The system is pre-configured for standard POS thermal receipt printers (such as 
 
 ---
 
-## 7. Sales Reports & Tally Excel Export
+## 8. Sales Reports & Tally Excel Export
 
 Export accurate daily, weekly, or monthly sales records for accounting and Tally imports.
 
@@ -144,7 +159,7 @@ Export accurate daily, weekly, or monthly sales records for accounting and Tally
 
 ---
 
-## 8. Admin Guide: Adding Users & Dealers (MongoDB Atlas)
+## 9. Admin Guide: Adding Users & Dealers (MongoDB Atlas)
 
 When a customer contacts the Admin (`+91 93513 03138`), use MongoDB Atlas or MongoDB Compass to create their account.
 

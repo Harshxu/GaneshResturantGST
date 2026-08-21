@@ -10,9 +10,11 @@ const API = '/api';   // Same-origin since backend serves frontend
 // ===== GLOBAL STATE =====
 let dishes = [];   // All active dishes from DB
 let tables = [];   // All active tables from DB
+let bulkTables = []; // Bulk order tables (Bulk 1, Bulk 2, etc.)
 let activeOrders = {};   // { tableId: orderObject }
 let currentTableId = null;
 let currentTableName = null;
+let isCurrentTableBulk = false;
 let currentOrderItems = [];   // Live editing items for open modal
 let currentCatFilter = 'All';
 let reportData = [];   // Loaded report records
@@ -39,11 +41,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initReports();
   initSettings();
   initDocModal();
+  initKotTab();
   populateDealerInfo();   // Populate dynamic user/dealer info from session
 
   // Initial parallel data load
   Promise.all([
     loadTables(),
+    loadBulkTables(),
     loadActiveOrders(),
     loadDishes()
   ]).catch(err => console.error('Initial data load error:', err));
@@ -124,6 +128,7 @@ function switchTab(tab) {
     s.classList.toggle('active', s.id === `section-${tab}`);
   });
   if (tab === 'billing') { Promise.all([loadTables(), loadActiveOrders()]); }
+  if (tab === 'kot') { Promise.all([loadBulkTables(), loadActiveOrders()]); }
   if (tab === 'dishes') { loadDishes(); }
   if (tab === 'settings') { loadTablesList(); }
 }
@@ -168,6 +173,108 @@ async function loadTables() {
   }
 }
 
+// ============================================================
+//   KOT / BULK ORDERS TAB
+// ============================================================
+
+function getStoredBulkTables() {
+  try {
+    const saved = localStorage.getItem('ganesh_bulk_tables');
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  // Default bulk order tables
+  return [
+    { tableId: 'BULK-1', name: 'Bulk Order 1', isBulk: true },
+    { tableId: 'BULK-2', name: 'Bulk Order 2', isBulk: true },
+    { tableId: 'BULK-3', name: 'Bulk Order 3', isBulk: true },
+    { tableId: 'BULK-4', name: 'Bulk Order 4', isBulk: true }
+  ];
+}
+
+function saveStoredBulkTables(list) {
+  try {
+    localStorage.setItem('ganesh_bulk_tables', JSON.stringify(list));
+  } catch (e) {}
+}
+
+async function loadBulkTables() {
+  bulkTables = getStoredBulkTables();
+  renderKotCards();
+}
+
+function initKotTab() {
+  const btnNew = document.getElementById('btnNewBulkOrder');
+  const btnRefresh = document.getElementById('btnRefreshKot');
+
+  if (btnNew) {
+    btnNew.addEventListener('click', () => {
+      const num = bulkTables.length + 1;
+      const customName = prompt(`Enter Bulk Order / Party Name:`, `Bulk Order ${num}`);
+      if (!customName || !customName.trim()) return;
+      const newId = `BULK-${Date.now().toString().slice(-6)}`;
+      bulkTables.push({ tableId: newId, name: customName.trim(), isBulk: true });
+      saveStoredBulkTables(bulkTables);
+      renderKotCards();
+      showToast(`Added "${customName.trim()}"`, 'success');
+    });
+  }
+
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', () => {
+      const loader = document.getElementById('kotLoading');
+      if (loader) loader.style.display = 'block';
+      Promise.all([loadBulkTables(), loadActiveOrders()]).then(() => {
+        showToast('Bulk orders refreshed!', 'info');
+      });
+    });
+  }
+}
+
+function renderKotCards() {
+  const grid = document.getElementById('kotTablesGrid');
+  const loader = document.getElementById('kotLoading');
+  if (loader) loader.style.display = 'none';
+  if (!grid) return;
+
+  if (bulkTables.length === 0) {
+    grid.innerHTML = `
+      <div class="loading-state" style="grid-column:1/-1">
+        <div style="font-size:3rem;margin-bottom:14px;">🍳</div>
+        <p>No bulk orders setup — click <strong>+ Add Bulk Order Table</strong> above.</p>
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = bulkTables.map(t => {
+    if (!t || !t.tableId) return '';
+    const order = activeOrders ? activeOrders[t.tableId] : null;
+    const items = (order && Array.isArray(order.items)) ? order.items : [];
+    const occupied = items.length > 0;
+    const amount = occupied ? items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0) : 0;
+    const itemCount = occupied ? items.reduce((s, i) => s + (Number(i.qty) || 0), 0) : 0;
+    
+    // Check if there are newly added items not yet printed to kitchen
+    const unprintedCount = items.reduce((s, i) => s + Math.max(0, (Number(i.qty) || 0) - (Number(i.printedQty) || 0)), 0);
+
+    return `
+      <div class="table-card ${occupied ? 'occupied' : ''}"
+           id="tableCard-${t.tableId}"
+           role="listitem"
+           tabindex="0"
+           onclick="openOrderModal('${t.tableId}','${escapeAttr(t.name)}', true)"
+           onkeydown="if(event.key==='Enter'||event.key===' ')openOrderModal('${t.tableId}','${escapeAttr(t.name)}', true)"
+           aria-label="${t.name}, ${occupied ? 'active, ₹' + amount.toFixed(0) : 'available'}">
+        <span class="table-card-emoji">${occupied ? '🍳' : '📦'}</span>
+        <div class="table-card-name">${t.name}</div>
+        <div class="table-card-status ${occupied ? 'occupied' : 'free'}">
+          ${occupied ? (unprintedCount > 0 ? `⏳ ${unprintedCount} New Item${unprintedCount > 1 ? 's' : ''}` : '👨‍🍳 In Kitchen') : 'Ready for Order'}
+        </div>
+        ${occupied ? `<div class="table-card-amount">₹${amount.toFixed(2)}</div>
+          <div class="table-card-items">${itemCount} item${itemCount > 1 ? 's' : ''}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
 async function loadActiveOrders() {
   try {
     const orders = await callAPI('GET', '/billing');
@@ -178,6 +285,7 @@ async function loadActiveOrders() {
       });
     }
     renderTableCards();
+    renderKotCards();
   } catch (e) {
     console.error('loadActiveOrders:', e);
   }
@@ -211,8 +319,8 @@ function renderTableCards() {
            id="tableCard-${t.tableId}"
            role="listitem"
            tabindex="0"
-           onclick="openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
-           onkeydown="if(event.key==='Enter'||event.key===' ')openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
+           onclick="openOrderModal('${t.tableId}','${escapeAttr(t.name)}', false)"
+           onkeydown="if(event.key==='Enter'||event.key===' ')openOrderModal('${t.tableId}','${escapeAttr(t.name)}', false)"
            aria-label="${t.name}, ${occupied ? 'occupied, ₹' + amount.toFixed(0) : 'available'}">
         <span class="table-card-emoji">${occupied ? '🍽️' : '🪑'}</span>
         <div class="table-card-name">${t.name}</div>
@@ -268,11 +376,16 @@ function initOrderModal() {
 
   const btnClear = document.getElementById('btnClearOrder');
   const btnGen = document.getElementById('btnGenerateBill');
+  const btnPrintNewKot = document.getElementById('btnPrintNewKot');
+  const btnReprintFullKot = document.getElementById('btnReprintFullKot');
+
   if (btnClear) btnClear.addEventListener('click', clearOrder);
   if (btnGen) btnGen.addEventListener('click', generateBill);
+  if (btnPrintNewKot) btnPrintNewKot.addEventListener('click', () => handleKotPrint(false));
+  if (btnReprintFullKot) btnReprintFullKot.addEventListener('click', () => handleKotPrint(true));
 }
 
-async function openOrderModal(tableId, tableName) {
+async function openOrderModal(tableId, tableName, isBulk = false) {
   if (!tableId) return;
 
   const username = sessionStorage.getItem('username') || 'Nitin';
@@ -291,6 +404,7 @@ async function openOrderModal(tableId, tableName) {
 
   currentTableId = tableId;
   currentTableName = tableName || `Table ${tableId}`;
+  isCurrentTableBulk = isBulk;
 
   const existing = activeOrders ? activeOrders[tableId] : null;
   currentOrderItems = (existing && Array.isArray(existing.items))
@@ -300,11 +414,13 @@ async function openOrderModal(tableId, tableName) {
   const titleEl = document.getElementById('modalTableName');
   const searchEl = document.getElementById('dishSearch');
   const clearBtn = document.getElementById('searchClear');
+  const kotActionBtns = document.getElementById('kotActionBtns');
   const modal = document.getElementById('orderModal');
 
   if (titleEl) titleEl.textContent = currentTableName;
   if (searchEl) searchEl.value = '';
   if (clearBtn) clearBtn.style.display = 'none';
+  if (kotActionBtns) kotActionBtns.style.display = isBulk ? 'flex' : 'none';
   currentCatFilter = 'All';
 
   buildCategoryTabs();
@@ -321,8 +437,222 @@ function closeOrderModal() {
   if (modal) modal.classList.remove('active');
   currentTableId = null;
   currentTableName = null;
+  isCurrentTableBulk = false;
   currentOrderItems = [];
   loadActiveOrders();
+}
+
+// ---- KOT (Chef Slip) Printing ----
+async function handleKotPrint(isReprintAll = false) {
+  if (!currentTableId || !Array.isArray(currentOrderItems) || currentOrderItems.length === 0) {
+    showToast('Add at least one dish first', 'error');
+    return;
+  }
+
+  let itemsToPrint = [];
+  if (isReprintAll) {
+    // Print all items in current order
+    itemsToPrint = currentOrderItems.map(i => ({
+      name: i.name,
+      qty: Number(i.qty) || 1
+    }));
+  } else {
+    // Print ONLY newly added / incremental quantities
+    itemsToPrint = currentOrderItems.map(i => {
+      const currentQty = Number(i.qty) || 0;
+      const printedQty = Number(i.printedQty) || 0;
+      const newQty = currentQty - printedQty;
+      return newQty > 0 ? { name: i.name, qty: newQty } : null;
+    }).filter(Boolean);
+
+    if (itemsToPrint.length === 0) {
+      showToast('No new items to print for kitchen! (Use "Reprint All" to reprint full KOT)', 'info');
+      return;
+    }
+  }
+
+  // Update in-memory printed quantities so immediate subsequent calls know they are printed
+  currentOrderItems.forEach(item => {
+    item.printedQty = Number(item.qty) || 1;
+  });
+
+  // Save latest order with updated printedQty to server
+  await saveOrderToServer();
+
+  // Send KOT Print to thermal printer
+  printKOTSlip({
+    tableName: currentTableName || 'Bulk Order',
+    items: itemsToPrint,
+    isReprint: isReprintAll
+  });
+
+  // Sync with DB endpoint
+  try {
+    const updated = await callAPI('POST', `/billing/${currentTableId}/kot-printed`);
+    if (updated) {
+      if (activeOrders) activeOrders[currentTableId] = updated;
+      if (Array.isArray(updated.items)) {
+        currentOrderItems = JSON.parse(JSON.stringify(updated.items));
+      }
+      renderKotCards();
+    }
+    showToast(isReprintAll ? 'Full KOT reprinted for Chef!' : 'Kitchen Slip with new items sent to printer!', 'success');
+  } catch (e) {
+    console.error('Mark KOT printed error:', e);
+  }
+}
+
+function printKOTSlip(kot) {
+  if (!kot || !Array.isArray(kot.items) || kot.items.length === 0) return;
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const dealerName = getSession('dealername', 'Restaurant');
+
+  const itemRows = kot.items.map((item, i) => `
+    <tr>
+      <td style="text-align:right;width:24px;font-size:13px;font-weight:800;padding:4px 0;">${i + 1}</td>
+      <td style="padding:4px 8px;font-size:14px;font-weight:800;word-break:break-word;">${item.name || ''}</td>
+      <td style="text-align:center;width:40px;font-size:15px;font-weight:900;padding:4px 0;background:#000;color:#fff;border-radius:4px;">${item.qty || 1}</td>
+    </tr>`).join('');
+
+  const totalQty = kot.items.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>KOT — ${kot.tableName}</title>
+<style>
+  @page {
+    size: 80mm auto;
+    margin: 0mm !important;
+  }
+  @media print {
+    @page {
+      size: 80mm auto;
+      margin: 0mm !important;
+    }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      max-width: 80mm !important;
+      height: max-content !important;
+      overflow: hidden !important;
+      background: #ffffff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .kot-wrapper {
+      width: 100% !important;
+      max-width: 76mm !important;
+      margin: 0 auto !important;
+      padding: 2.5mm 2mm 0mm 2mm !important;
+      height: auto !important;
+      page-break-after: avoid !important;
+      break-after: avoid !important;
+    }
+  }
+  * { 
+    margin: 0; 
+    padding: 0; 
+    box-sizing: border-box; 
+    -webkit-print-color-adjust: exact; 
+    print-color-adjust: exact; 
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff;
+    color: #000000;
+  }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+  .kot-wrapper {
+    width: 100%;
+    max-width: 76mm;
+    margin: 0 auto;
+    padding: 2.5mm 2mm 1mm 2mm;
+    box-sizing: border-box;
+  }
+  .c { text-align: center; }
+  .b { font-weight: 900; }
+  .dsh { border-top: 2px dashed #000000; margin: 6px 0; }
+  .sld { border-top: 2px solid #000000;  margin: 6px 0; }
+  .kot-tag {
+    display: inline-block;
+    border: 2px solid #000;
+    padding: 2px 10px;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th { 
+    font-size: 13px; 
+    font-weight: 900; 
+    padding: 4px 0;
+    border-bottom: 2px solid #000000; 
+    color: #000000; 
+  }
+  td { 
+    vertical-align: middle; 
+    color: #000000; 
+  }
+</style>
+</head>
+<body>
+<div class="kot-wrapper">
+  <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:900;">
+    <span>ORDER / TABLE:</span>
+    <span style="font-size:16px;text-decoration:underline;">${kot.tableName}</span>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;margin-top:2px;">
+    <span>Date: ${dateStr}</span>
+    <span>Time: ${timeStr} ${kot.isReprint ? '(Reprint)' : ''}</span>
+  </div>
+  <div class="sld"></div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:24px;text-align:right;">#</th>
+        <th style="text-align:left;padding-left:8px;">DISH NAME</th>
+        <th style="width:40px;text-align:center;">QTY</th>
+      </tr>
+    </thead>
+    <tbody>${itemRows}</tbody>
+  </table>
+  <div class="dsh"></div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900;">
+    <span>TOTAL ITEMS QTY:</span>
+    <span style="font-size:16px;">${totalQty}</span>
+  </div>
+  <div class="sld"></div>
+  <div class="c b" style="font-size:11px;margin-top:4px;">*** CHEF COPY — NO PRICES ***</div>
+</div>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=420,height=520,scrollbars=no');
+  if (!win) {
+    showToast('Pop-up blocked! Allow pop-ups for KOT printing.', 'error');
+    return;
+  }
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 500);
 }
 
 // ---- Category Tabs ----
@@ -394,7 +724,7 @@ function addItemToOrder(dishId, name, price) {
   if (idx !== -1) {
     currentOrderItems[idx].qty = (Number(currentOrderItems[idx].qty) || 0) + 1;
   } else {
-    currentOrderItems.push({ dishId, name: name || 'Item', price: Number(price) || 0, qty: 1 });
+    currentOrderItems.push({ dishId, name: name || 'Item', price: Number(price) || 0, qty: 1, printedQty: 0 });
   }
   renderOrderSummary();
   debounceAutoSave();
@@ -491,11 +821,13 @@ async function saveOrderToServer() {
   try {
     const updated = await callAPI('POST', `/billing/${targetTableId}`, {
       items: itemsToSave,
-      tableName: targetTableName
+      tableName: targetTableName,
+      isBulk: isCurrentTableBulk
     });
     if (updated && targetTableId && activeOrders) {
       activeOrders[targetTableId] = updated;
       renderTableCards();
+      renderKotCards();
     }
   } catch (e) {
     console.error('Auto-save error:', e);
@@ -514,6 +846,7 @@ async function clearOrder() {
     currentOrderItems = [];
     renderOrderSummary();
     renderTableCards();
+    renderKotCards();
     showToast('Order cleared', 'success');
   } catch (e) {
     showToast('Error: ' + (e?.message || e), 'error');
@@ -556,6 +889,7 @@ async function generateBill() {
 
     closeOrderModal();
     renderTableCards();
+    renderKotCards();
     openBillPreview(bill);
   } catch (e) {
     console.error('generateBill error:', e);

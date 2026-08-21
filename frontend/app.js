@@ -8,14 +8,14 @@
 const API = '/api';   // Same-origin since backend serves frontend
 
 // ===== GLOBAL STATE =====
-let dishes        = [];   // All active dishes from DB
-let tables        = [];   // All active tables from DB
-let activeOrders  = {};   // { tableId: orderObject }
-let currentTableId    = null;
-let currentTableName  = null;
+let dishes = [];   // All active dishes from DB
+let tables = [];   // All active tables from DB
+let activeOrders = {};   // { tableId: orderObject }
+let currentTableId = null;
+let currentTableName = null;
 let currentOrderItems = [];   // Live editing items for open modal
-let currentCatFilter  = 'All';
-let reportData        = [];   // Loaded report records
+let currentCatFilter = 'All';
+let reportData = [];   // Loaded report records
 
 // ===== SESSION: Dealer & User Info =====
 function getSession(key, fallback = '') {
@@ -92,13 +92,13 @@ function populateDealerInfo() {
   if (displayName) displayName.textContent = getSession('fullname', getSession('username', 'User'));
 
   // Settings tab: restaurant details
-  const nameEl    = document.getElementById('infoRestaurantName');
-  const addrEl    = document.getElementById('infoRestaurantAddress');
-  const phoneEl   = document.getElementById('infoRestaurantPhone');
-  const fssaiEl   = document.getElementById('infoFssai');
+  const nameEl = document.getElementById('infoRestaurantName');
+  const addrEl = document.getElementById('infoRestaurantAddress');
+  const phoneEl = document.getElementById('infoRestaurantPhone');
+  const fssaiEl = document.getElementById('infoFssai');
 
-  if (nameEl)  nameEl.textContent  = getSession('dealername',  'N/A');
-  if (addrEl)  addrEl.textContent  = getSession('address',     'N/A');
+  if (nameEl) nameEl.textContent = getSession('dealername', 'N/A');
+  if (addrEl) addrEl.textContent = getSession('address', 'N/A');
   if (phoneEl) phoneEl.textContent = getSession('dealerphone', getSession('phonenumber', 'N/A'));
   if (fssaiEl) fssaiEl.textContent = getSession('fssainumber', 'N/A');
 }
@@ -120,8 +120,8 @@ function switchTab(tab) {
   document.querySelectorAll('.tab-content').forEach(s => {
     s.classList.toggle('active', s.id === `section-${tab}`);
   });
-  if (tab === 'billing')  { loadTables().then(() => loadActiveOrders()); }
-  if (tab === 'dishes')   { loadDishes(); }
+  if (tab === 'billing') { loadTables().then(() => loadActiveOrders()); }
+  if (tab === 'dishes') { loadDishes(); }
   if (tab === 'settings') { loadTablesList(); }
 }
 
@@ -197,10 +197,10 @@ function renderTableCards() {
 
   grid.innerHTML = tables.map(t => {
     if (!t || !t.tableId) return '';
-    const order     = activeOrders ? activeOrders[t.tableId] : null;
-    const items     = (order && Array.isArray(order.items)) ? order.items : [];
-    const occupied  = items.length > 0;
-    const amount    = occupied ? items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0) : 0;
+    const order = activeOrders ? activeOrders[t.tableId] : null;
+    const items = (order && Array.isArray(order.items)) ? order.items : [];
+    const occupied = items.length > 0;
+    const amount = occupied ? items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0) : 0;
     const itemCount = occupied ? items.reduce((s, i) => s + (Number(i.qty) || 0), 0) : 0;
 
     return `
@@ -210,7 +210,7 @@ function renderTableCards() {
            tabindex="0"
            onclick="openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
            onkeydown="if(event.key==='Enter'||event.key===' ')openOrderModal('${t.tableId}','${escapeAttr(t.name)}')"
-           aria-label="${t.name}, ${occupied ? 'occupied, ₹'+amount.toFixed(0) : 'available'}">
+           aria-label="${t.name}, ${occupied ? 'occupied, ₹' + amount.toFixed(0) : 'available'}">
         <span class="table-card-emoji">${occupied ? '🍽️' : '🪑'}</span>
         <div class="table-card-name">${t.name}</div>
         <div class="table-card-status ${occupied ? 'occupied' : 'free'}">
@@ -286,7 +286,7 @@ async function openOrderModal(tableId, tableName) {
     }
   }
 
-  currentTableId   = tableId;
+  currentTableId = tableId;
   currentTableName = tableName || `Table ${tableId}`;
 
   const existing = activeOrders ? activeOrders[tableId] : null;
@@ -316,8 +316,8 @@ function closeOrderModal() {
   clearTimeout(_saveTimer);
   const modal = document.getElementById('orderModal');
   if (modal) modal.classList.remove('active');
-  currentTableId    = null;
-  currentTableName  = null;
+  currentTableId = null;
+  currentTableName = null;
   currentOrderItems = [];
   loadActiveOrders();
 }
@@ -358,9 +358,9 @@ function renderMenuDishes() {
   const search = searchInput ? searchInput.value.toLowerCase().trim() : '';
   const safeDishes = Array.isArray(dishes) ? dishes.filter(Boolean) : [];
   let filtered = safeDishes.filter(d => {
-    const matchCat  = currentCatFilter === 'All' || (d.category || 'General') === currentCatFilter;
+    const matchCat = currentCatFilter === 'All' || (d.category || 'General') === currentCatFilter;
     const matchSearch = !search || (d.name && d.name.toLowerCase().includes(search)) ||
-                        (d.category || '').toLowerCase().includes(search);
+      (d.category || '').toLowerCase().includes(search);
     return matchCat && matchSearch;
   });
 
@@ -409,9 +409,9 @@ function changeItemQty(dishId, delta) {
 
 // ---- Order Summary Panel ----
 function renderOrderSummary() {
-  const container  = document.getElementById('orderItems');
-  const badge      = document.getElementById('orderCountBadge');
-  const safeItems  = Array.isArray(currentOrderItems) ? currentOrderItems.filter(Boolean) : [];
+  const container = document.getElementById('orderItems');
+  const badge = document.getElementById('orderCountBadge');
+  const safeItems = Array.isArray(currentOrderItems) ? currentOrderItems.filter(Boolean) : [];
   const totalItems = safeItems.reduce((s, i) => s + (Number(i.qty) || 0), 0);
 
   if (badge) {
@@ -444,10 +444,10 @@ function renderOrderSummary() {
     </div>`
   ).join('');
 
-  const totalQty  = safeItems.reduce((s, i) => s + (Number(i.qty) || 0), 0);
-  const subtotal  = safeItems.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
-  const rounded   = Math.round(subtotal);
-  const roundOff  = parseFloat((rounded - subtotal).toFixed(2));
+  const totalQty = safeItems.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  const subtotal = safeItems.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const rounded = Math.round(subtotal);
+  const roundOff = parseFloat((rounded - subtotal).toFixed(2));
   updateOrderTotals(totalQty, subtotal, roundOff, rounded);
 }
 
@@ -527,12 +527,12 @@ async function generateBill() {
     showToast('Add at least one item first', 'error');
     return;
   }
-  
+
   clearTimeout(_saveTimer);
 
   try {
     const username = sessionStorage.getItem('username') || 'Nitin';
-    const userid   = sessionStorage.getItem('userid') || '1';
+    const userid = sessionStorage.getItem('userid') || '1';
     const dealerid = sessionStorage.getItem('dealerid') || '1';
 
     const bill = await callAPI('POST', `/billing/${targetTableId}/checkout`, {
@@ -592,16 +592,16 @@ function openBillPreview(bill) {
 
 function buildBillHTML(bill) {
   if (!bill) return '';
-  const date    = bill.date ? new Date(bill.date) : new Date();
+  const date = bill.date ? new Date(bill.date) : new Date();
   const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
+  const items = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
 
   // Dynamic dealer info from session
-  const dealerName  = getSession('dealername',  'Restaurant');
-  const address     = getSession('address',     '');
+  const dealerName = getSession('dealername', 'Restaurant');
+  const address = getSession('address', '');
   const dealerPhone = getSession('dealerphone', '');
-  const fssai       = getSession('fssainumber', '');
+  const fssai = getSession('fssainumber', '');
 
   // Split address into two lines for narrow receipt
   const addrParts = address.split(',');
@@ -609,82 +609,82 @@ function buildBillHTML(bill) {
   const addrLine2 = addrParts.slice(2).join(',').trim();
 
   const itemRows = items.map((item, i) => `
-    <div style="display:flex;gap:2px;margin-bottom:3px;">
+    <div style="display:flex;gap:4px;margin-bottom:4px;font-size:11.5px;font-weight:600;color:#000;">
       <span style="min-width:18px;text-align:right;flex-shrink:0;">${i + 1}</span>
-      <span style="flex:1;padding:0 5px;word-break:break-word;">${item.name || ''}</span>
-      <span style="min-width:28px;text-align:center;flex-shrink:0;">${item.qty || 1}</span>
-      <span style="min-width:42px;text-align:right;flex-shrink:0;">${item.price || 0}</span>
-      <span style="min-width:54px;text-align:right;flex-shrink:0;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
+      <span style="flex:1;padding:0 4px;word-break:break-word;font-weight:700;">${item.name || ''}</span>
+      <span style="min-width:26px;text-align:center;flex-shrink:0;">${item.qty || 1}</span>
+      <span style="min-width:44px;text-align:right;flex-shrink:0;">${item.price || 0}</span>
+      <span style="min-width:54px;text-align:right;flex-shrink:0;font-weight:700;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</span>
     </div>`).join('');
 
   const roundOff = Number(bill.roundOff) || 0;
   const roundOffLine = roundOff !== 0
-    ? `<div style="display:flex;justify-content:flex-end;gap:16px;font-size:10.5px;">
+    ? `<div style="display:flex;justify-content:flex-end;gap:16px;font-size:11.5px;font-weight:700;color:#000;">
         <span>Round Off</span>
         <span>${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</span>
       </div>`
     : '';
 
-  const subtotal   = Number(bill.subtotal)   || 0;
+  const subtotal = Number(bill.subtotal) || 0;
   const grandTotal = Number(bill.grandTotal) || 0;
-  const totalQty   = Number(bill.totalQty)   || 0;
-  const tableName  = bill.tableName || 'Dine In';
-  const billNo     = bill.billNo || 1;
+  const totalQty = Number(bill.totalQty) || 0;
+  const tableName = bill.tableName || 'Dine In';
+  const billNo = bill.billNo || 1;
 
   return `
-    <div style="text-align:center;font-size:15px;font-weight:bold;color:#0b2545;letter-spacing:1px;margin-bottom:2px;">${dealerName}</div>
-    ${addrLine1 ? `<div style="text-align:center;font-size:10px;">${addrLine1}</div>` : ''}
-    ${addrLine2 ? `<div style="text-align:center;font-size:10px;">${addrLine2}</div>` : ''}
-    ${dealerPhone ? `<div style="text-align:center;font-size:10.5px;font-weight:600;">Mobile: ${dealerPhone}</div>` : ''}
-    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
-    <div style="display:flex;justify-content:space-between;font-size:10.5px;">
-      <span>Date: ${dateStr} ${timeStr}</span>
-      <span>Dine In: ${tableName}</span>
+    <div style="text-align:center;font-size:16px;font-weight:800;color:#000;letter-spacing:0.3px;margin-bottom:3px;text-transform:uppercase;">${dealerName}</div>
+    ${addrLine1 ? `<div style="text-align:center;font-size:11px;font-weight:600;color:#000;">${addrLine1}</div>` : ''}
+    ${addrLine2 ? `<div style="text-align:center;font-size:11px;font-weight:600;color:#000;">${addrLine2}</div>` : ''}
+    ${dealerPhone ? `<div style="text-align:center;font-size:12px;font-weight:800;color:#000;margin-top:2px;">Mobile: ${dealerPhone}</div>` : ''}
+    <div style="border-top:1.5px dashed #000;margin:8px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:#000;">
+      <span>Date: <strong>${dateStr} ${timeStr}</strong></span>
+      <span>Dine In: <strong>${tableName}</strong></span>
     </div>
-    <div style="font-size:10.5px;">Bill No.: <strong>${billNo}</strong></div>
-    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
-    <div style="display:flex;gap:2px;font-size:10px;font-weight:bold;margin-bottom:4px;">
+    <div style="font-size:11.5px;font-weight:700;color:#000;margin-top:2px;">Bill No.: <strong style="font-size:13px;">${billNo}</strong></div>
+    <div style="border-top:1.5px dashed #000;margin:8px 0;"></div>
+    <div style="display:flex;gap:4px;font-size:11.5px;font-weight:800;color:#000;margin-bottom:5px;">
       <span style="min-width:18px;text-align:right;">No</span>
-      <span style="flex:1;padding:0 5px;">Item</span>
-      <span style="min-width:28px;text-align:center;">Qty</span>
-      <span style="min-width:42px;text-align:right;">Price</span>
+      <span style="flex:1;padding:0 4px;">Item</span>
+      <span style="min-width:26px;text-align:center;">Qty</span>
+      <span style="min-width:44px;text-align:right;">Price</span>
       <span style="min-width:54px;text-align:right;">Amt</span>
     </div>
-    <div style="border-top:1px solid #000;margin-bottom:5px;"></div>
-    <div style="font-size:10.5px;">${itemRows}</div>
-    <div style="border-top:1px dashed #000;margin:7px 0;"></div>
-    <div style="display:flex;justify-content:space-between;font-size:10.5px;">
-      <span>Total Qty: <strong>${totalQty}</strong></span>
+    <div style="border-top:1.5px solid #000;margin-bottom:6px;"></div>
+    <div>${itemRows}</div>
+    <div style="border-top:1.5px dashed #000;margin:8px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:#000;">
+      <span>Total Qty: <strong style="font-weight:800;">${totalQty}</strong></span>
       <div style="text-align:right;">
         <div style="display:flex;justify-content:flex-end;gap:16px;">
-          <span>Sub Total</span><span><strong>&#8377;${subtotal.toFixed(2)}</strong></span>
+          <span>Sub Total</span><span><strong style="font-weight:800;">&#8377;${subtotal.toFixed(2)}</strong></span>
         </div>
         ${roundOffLine}
       </div>
     </div>
-    <div style="border-top:1px solid #000;margin:6px 0;"></div>
-    <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:bold;">
+    <div style="border-top:1.5px solid #000;margin:7px 0;"></div>
+    <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;color:#000;">
       <span>Grand Total</span>
       <span>&#8377;${grandTotal}.00</span>
     </div>
-    <div style="border-top:1px dashed #000;margin:8px 0;"></div>
-    ${fssai ? `<div style="text-align:center;font-size:10px;">FSSAI Lic No.: ${fssai}</div>` : ''}
-    <div style="text-align:center;font-size:11px;font-weight:bold;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>`;
+    <div style="border-top:1.5px dashed #000;margin:8px 0;"></div>
+    ${fssai ? `<div style="text-align:center;font-size:11px;font-weight:700;color:#000;">FSSAI Lic No.: ${fssai}</div>` : ''}
+    <div style="text-align:center;font-size:12px;font-weight:800;color:#000;margin-top:4px;letter-spacing:0.3px;">Thanks &amp; Visit Us Again!!!</div>`;
 }
 
 // ---- Print ----
 function printBill(bill) {
   if (!bill) return;
-  const date    = bill.date ? new Date(bill.date) : new Date();
+  const date = bill.date ? new Date(bill.date) : new Date();
   const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const items   = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
+  const items = Array.isArray(bill.items) ? bill.items.filter(Boolean) : [];
 
   // Dynamic dealer info from session
-  const dealerName  = getSession('dealername',  'Restaurant');
-  const address     = getSession('address',     '');
+  const dealerName = getSession('dealername', 'Restaurant');
+  const address = getSession('address', '');
   const dealerPhone = getSession('dealerphone', '');
-  const fssai       = getSession('fssainumber', '');
+  const fssai = getSession('fssainumber', '');
 
   // Split address into two lines for narrow receipt
   const addrParts = address.split(',');
@@ -693,26 +693,26 @@ function printBill(bill) {
 
   const itemRows = items.map((item, i) => `
     <tr>
-      <td style="text-align:right;">${i + 1}</td>
-      <td style="padding:1px 5px;">${item.name || ''}</td>
-      <td style="text-align:center;">${item.qty || 1}</td>
-      <td style="text-align:right;">${item.price || 0}</td>
-      <td style="text-align:right;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td>
+      <td style="text-align:right;width:20px;font-weight:700;padding-top:2px;padding-bottom:2px;">${i + 1}</td>
+      <td style="padding:2px 4px;font-weight:700;word-break:break-word;">${item.name || ''}</td>
+      <td style="text-align:center;width:28px;font-weight:700;padding-top:2px;padding-bottom:2px;">${item.qty || 1}</td>
+      <td style="text-align:right;width:44px;font-weight:700;padding-top:2px;padding-bottom:2px;">${item.price || 0}</td>
+      <td style="text-align:right;width:56px;font-weight:800;padding-top:2px;padding-bottom:2px;">${((item.price || 0) * (item.qty || 1)).toFixed(2)}</td>
     </tr>`).join('');
 
   const roundOff = Number(bill.roundOff) || 0;
   const roundOffRow = roundOff !== 0 ? `
     <tr>
       <td colspan="3"></td>
-      <td style="text-align:right;font-size:10px;">Round Off</td>
-      <td style="text-align:right;font-size:10px;">${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</td>
+      <td style="text-align:right;font-size:11px;font-weight:700;">Round Off</td>
+      <td style="text-align:right;font-size:11px;font-weight:700;">${roundOff > 0 ? '+' : ''}${roundOff.toFixed(2)}</td>
     </tr>` : '';
 
-  const subtotal   = Number(bill.subtotal)   || 0;
+  const subtotal = Number(bill.subtotal) || 0;
   const grandTotal = Number(bill.grandTotal) || 0;
-  const totalQty   = Number(bill.totalQty)   || 0;
-  const tableName  = bill.tableName || 'Dine In';
-  const billNo     = bill.billNo || 1;
+  const totalQty = Number(bill.totalQty) || 0;
+  const tableName = bill.tableName || 'Dine In';
+  const billNo = bill.billNo || 1;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -720,43 +720,68 @@ function printBill(bill) {
 <meta charset="UTF-8"/>
 <title>Bill #${billNo} — ${dealerName}</title>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
+  * { 
+    margin: 0; 
+    padding: 0; 
+    box-sizing: border-box; 
+    -webkit-print-color-adjust: exact; 
+    print-color-adjust: exact; 
+  }
+  @page {
+    margin: 0;
+    size: auto;
+  }
   body {
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 11px;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, 'Helvetica Neue', sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
     width: 72mm;
-    padding: 4mm 3mm;
-    color: #000;
-    background: #fff;
+    padding: 3mm 2.5mm;
+    color: #000000;
+    background: #ffffff;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
   }
   .c  { text-align: center; }
-  .b  { font-weight: bold; }
-  .dsh { border-top: 1px dashed #000; margin: 5px 0; }
-  .sld { border-top: 1px solid #000;  margin: 5px 0; }
-  .row { display: flex; justify-content: space-between; }
+  .b  { font-weight: 800; }
+  .dsh { border-top: 1.5px dashed #000000; margin: 6px 0; }
+  .sld { border-top: 1.5px solid #000000;  margin: 6px 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
   table { width: 100%; border-collapse: collapse; }
-  th { font-size: 10px; font-weight: bold; padding: 2px 0;
-       border-bottom: 1px solid #000; }
-  td { font-size: 10.5px; padding: 2px 0; vertical-align: top; }
+  th { 
+    font-size: 11px; 
+    font-weight: 800; 
+    padding: 3px 0;
+    border-bottom: 1.5px solid #000000; 
+    color: #000000; 
+  }
+  td { 
+    font-size: 11.5px; 
+    font-weight: 600; 
+    padding: 2px 0; 
+    vertical-align: top; 
+    color: #000000; 
+  }
   .th-no  { width: 20px; text-align: right; }
-  .th-name{ text-align: left; }
+  .th-name{ text-align: left; padding: 0 4px; }
   .th-qty { width: 28px; text-align: center; }
   .th-price{ width: 44px; text-align: right; }
-  .th-amt { width: 52px; text-align: right; }
-  .grand-row { font-size: 13px; font-weight: bold; }
+  .th-amt { width: 56px; text-align: right; }
+  .grand-row { font-size: 15px; font-weight: 800; }
 </style>
 </head>
 <body>
-<div class="c b" style="font-size:15px;letter-spacing:.5px;">${dealerName}</div>
-${addrLine1 ? `<div class="c" style="font-size:10px;">${addrLine1}</div>` : ''}
-${addrLine2 ? `<div class="c" style="font-size:10px;">${addrLine2}</div>` : ''}
-${dealerPhone ? `<div class="c" style="font-size:10.5px;font-weight:600;">Mobile: ${dealerPhone}</div>` : ''}
+<div class="c b" style="font-size:16px;letter-spacing:.3px;line-height:1.2;text-transform:uppercase;">${dealerName}</div>
+${addrLine1 ? `<div class="c" style="font-size:11px;font-weight:600;margin-top:2px;">${addrLine1}</div>` : ''}
+${addrLine2 ? `<div class="c" style="font-size:11px;font-weight:600;">${addrLine2}</div>` : ''}
+${dealerPhone ? `<div class="c b" style="font-size:12px;margin-top:2px;">Mobile: ${dealerPhone}</div>` : ''}
 <div class="dsh"></div>
-<div class="row" style="font-size:10.5px;">
-  <span>Date: ${dateStr} ${timeStr}</span>
-  <span>Dine In: ${tableName}</span>
+<div class="row" style="font-size:11.5px;font-weight:600;">
+  <span>Date: <strong>${dateStr} ${timeStr}</strong></span>
+  <span>Dine In: <strong>${tableName}</strong></span>
 </div>
-<div style="font-size:10.5px;">Bill No.: <strong>${billNo}</strong></div>
+<div style="font-size:11.5px;font-weight:700;margin-top:2px;">Bill No.: <strong style="font-size:13px;">${billNo}</strong></div>
 <div class="dsh"></div>
 <table>
   <thead>
@@ -773,9 +798,9 @@ ${dealerPhone ? `<div class="c" style="font-size:10.5px;font-weight:600;">Mobile
 <div class="dsh"></div>
 <table>
   <tr>
-    <td style="font-size:10.5px;">Total Qty: <strong>${totalQty}</strong></td>
-    <td style="text-align:right;font-size:10.5px;">Sub Total</td>
-    <td style="text-align:right;font-size:10.5px;width:55px;"><strong>&#8377;${subtotal.toFixed(2)}</strong></td>
+    <td style="font-size:11.5px;font-weight:600;">Total Qty: <strong style="font-weight:800;">${totalQty}</strong></td>
+    <td style="text-align:right;font-size:11.5px;font-weight:600;">Sub Total</td>
+    <td style="text-align:right;font-size:11.5px;width:58px;"><strong style="font-weight:800;">&#8377;${subtotal.toFixed(2)}</strong></td>
   </tr>
   ${roundOffRow}
 </table>
@@ -785,8 +810,8 @@ ${dealerPhone ? `<div class="c" style="font-size:10.5px;font-weight:600;">Mobile
   <span>&#8377;${grandTotal}.00</span>
 </div>
 <div class="dsh"></div>
-${fssai ? `<div class="c" style="font-size:10px;">FSSAI Lic No.: ${fssai}</div>` : ''}
-<div class="c b" style="font-size:11px;margin-top:4px;">Thanks &amp; Visit Us Again!!!</div>
+${fssai ? `<div class="c" style="font-size:11px;font-weight:700;">FSSAI Lic No.: ${fssai}</div>` : ''}
+<div class="c b" style="font-size:12px;margin-top:4px;letter-spacing:0.3px;">Thanks &amp; Visit Us Again!!!</div>
 </body>
 </html>`;
 
@@ -858,7 +883,7 @@ function renderDishList() {
               </div>
               <div class="dish-item-actions">
                 <button class="btn-icon" 
-                  onclick="editDish('${d._id}','${escapeAttr(d.name || '')}',${d.price || 0},'${escapeAttr(d.category||'General')}','${escapeAttr(d.dealerid||'')}')"
+                  onclick="editDish('${d._id}','${escapeAttr(d.name || '')}',${d.price || 0},'${escapeAttr(d.category || 'General')}','${escapeAttr(d.dealerid || '')}')"
                   title="Edit" aria-label="Edit ${d.name || ''}">✏️</button>
                 <button class="btn-icon delete"
                   onclick="deleteDish('${d._id}','${escapeAttr(d.name || '')}')"
@@ -956,10 +981,10 @@ async function saveDish() {
   const editIdEl = document.getElementById('editDishId');
   const dealerIdEl = document.getElementById('editDishDealerid');
 
-  const name     = nameEl ? nameEl.value.trim() : '';
-  const price    = priceEl ? parseFloat(priceEl.value) : 0;
+  const name = nameEl ? nameEl.value.trim() : '';
+  const price = priceEl ? parseFloat(priceEl.value) : 0;
   const category = (catEl ? catEl.value.trim() : '') || 'General';
-  const editId   = editIdEl ? editIdEl.value : '';
+  const editId = editIdEl ? editIdEl.value : '';
   // Use the hidden dealerid field if set, otherwise fall back to logged-in dealer
   const dealerid = (dealerIdEl && dealerIdEl.value) ? dealerIdEl.value : getSession('dealerid', '');
 
@@ -1018,7 +1043,7 @@ async function loadReport() {
   const btnDownload = document.getElementById('btnDownloadExcel');
 
   const from = fromEl ? fromEl.value : '';
-  const to   = toEl ? toEl.value : '';
+  const to = toEl ? toEl.value : '';
   if (!from || !to) { showToast('Select date range', 'error'); return; }
 
   try {
@@ -1037,24 +1062,24 @@ async function loadReport() {
 }
 
 function renderReportTable() {
-  const summaryEl  = document.getElementById('reportSummary');
-  const wrapperEl  = document.getElementById('reportTableWrapper');
+  const summaryEl = document.getElementById('reportSummary');
+  const wrapperEl = document.getElementById('reportTableWrapper');
 
   if (!summaryEl || !wrapperEl) return;
 
   const safeReport = Array.isArray(reportData) ? reportData.filter(Boolean) : [];
 
   if (safeReport.length === 0) {
-    summaryEl.style.display  = 'none';
-    wrapperEl.style.display  = 'none';
+    summaryEl.style.display = 'none';
+    wrapperEl.style.display = 'none';
     return;
   }
 
   summaryEl.style.display = 'grid';
   wrapperEl.style.display = 'block';
 
-  const totalBills   = safeReport.length;
-  const totalQty     = safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0);
+  const totalBills = safeReport.length;
+  const totalQty = safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0);
   const totalRevenue = safeReport.reduce((s, r) => s + (Number(r.grandTotal) || 0), 0);
 
   const billsEl = document.getElementById('summaryBills');
@@ -1069,7 +1094,7 @@ function renderReportTable() {
   if (!tbody) return;
 
   tbody.innerHTML = safeReport.map(r => {
-    const d    = r.date ? new Date(r.date) : new Date();
+    const d = r.date ? new Date(r.date) : new Date();
     const dStr = d.toLocaleDateString('en-IN');
     const tStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
@@ -1099,9 +1124,9 @@ function downloadExcel() {
   }
 
   const fromEl = document.getElementById('reportFrom');
-  const toEl   = document.getElementById('reportTo');
-  const from   = fromEl ? fromEl.value : '';
-  const to     = toEl ? toEl.value : '';
+  const toEl = document.getElementById('reportTo');
+  const from = fromEl ? fromEl.value : '';
+  const to = toEl ? toEl.value : '';
 
   // ---- Sheet 1: Summary ----
   const summaryRows = [
@@ -1113,17 +1138,17 @@ function downloadExcel() {
     ['Report Period', `${from}  to  ${to}`],
     ['Generated On', new Date().toLocaleString('en-IN')],
     [],
-    ['Total Bills',   safeReport.length],
-    ['Total Qty',     safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0)],
+    ['Total Bills', safeReport.length],
+    ['Total Qty', safeReport.reduce((s, r) => s + (Number(r.totalQty) || 0), 0)],
     ['Total Revenue (₹)', safeReport.reduce((s, r) => s + (Number(r.grandTotal) || 0), 0)],
   ];
 
   // ---- Sheet 2: Bill-wise detail ----
   const detailHeader = ['Bill No.', 'Date', 'Time', 'Table', 'Item', 'Qty', 'Unit Price (₹)', 'Amount (₹)'];
-  const detailRows   = [detailHeader];
+  const detailRows = [detailHeader];
 
   safeReport.forEach(r => {
-    const d    = r.date ? new Date(r.date) : new Date();
+    const d = r.date ? new Date(r.date) : new Date();
     const dStr = d.toLocaleDateString('en-IN');
     const tStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
@@ -1146,10 +1171,10 @@ function downloadExcel() {
 
   // ---- Sheet 3: Tally-friendly ----
   const tallyHeader = ['Date', 'Voucher Type', 'Particulars', 'Dr/Cr', 'Amount (₹)', 'Narration'];
-  const tallyRows   = [tallyHeader];
+  const tallyRows = [tallyHeader];
 
   safeReport.forEach(r => {
-    const d    = r.date ? new Date(r.date) : new Date();
+    const d = r.date ? new Date(r.date) : new Date();
     const dStr = d.toLocaleDateString('en-IN');
     const items = Array.isArray(r.items) ? r.items.filter(Boolean) : [];
     tallyRows.push([
@@ -1161,8 +1186,8 @@ function downloadExcel() {
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryRows), 'Summary');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows),  'Bill Details');
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tallyRows),   'Tally Import');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailRows), 'Bill Details');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tallyRows), 'Tally Import');
 
   XLSX.writeFile(wb, `GaneshBhojanalay_Report_${from}_to_${to}.xlsx`);
   showToast('Excel downloaded!', 'success');
@@ -1219,9 +1244,9 @@ function renderTablesList() {
 
 async function addTable() {
   const nameEl = document.getElementById('newTableName');
-  const capEl  = document.getElementById('newTableCapacity');
+  const capEl = document.getElementById('newTableCapacity');
 
-  const name     = nameEl ? nameEl.value.trim() : '';
+  const name = nameEl ? nameEl.value.trim() : '';
   const capacity = capEl ? (parseInt(capEl.value) || 4) : 4;
   if (!name) { showToast('Enter table name', 'error'); return; }
 

@@ -736,29 +736,153 @@ input::placeholder { color: var(--text-subtle); }
 }
 
 /* ===== BILL PREVIEW MODAL ===== */
+.bill-modal-glass {
+  max-width: 780px;
+  width: 95%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bill-modal-body {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  background: #f1f5f9;
+}
+
+.bill-preview-scroll {
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: #f8fafc;
+  border-right: 1.5px solid #e2e8f0;
+  max-height: calc(90vh - 85px);
+}
+
 .bill-paper {
-  background: #ffffff; color: #000000;
+  background: #ffffff;
+  color: #000000;
   font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
-  font-size: 11.5px; line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.4;
   font-weight: 600;
-  width: 100%; max-width: 320px;
-  padding: 18px 16px; border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+  width: 100%;
+  max-width: 320px;
+  padding: 18px 16px;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
   border: 1px solid #cbd5e1;
 }
 
+.bill-modal-sidebar {
+  padding: 22px 20px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.bill-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+}
+
+.bill-summary-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.bill-info-card {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: var(--r-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.bill-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.bill-info-row strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.bill-info-total {
+  border-top: 1.5px dashed #cbd5e1;
+  padding-top: 9px;
+  margin-top: 3px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--brand-blue);
+}
+
 .btn-print-bill {
-  flex: 1;
   background: linear-gradient(135deg, var(--brand-blue), var(--brand-indigo));
-  color: #fff; border: none;
-  padding: 12px 28px; border-radius: var(--r-full);
-  font-weight: 900; font-size: 1rem;
+  color: #fff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: var(--r-full);
+  font-weight: 900;
+  font-size: 0.95rem;
   transition: all var(--t-med);
   box-shadow: 0 4px 20px rgba(37, 99, 235, 0.35);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .btn-print-bill:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 30px rgba(37, 99, 235, 0.55);
+}
+
+.btn-print-bill-lg {
+  padding: 16px 20px;
+  font-size: 1.05rem;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: var(--r-lg);
+  box-shadow: 0 6px 25px rgba(37, 99, 235, 0.4);
+}
+
+.btn-print-bill-header {
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  border-radius: var(--r-full);
+}
+
+@media (max-width: 680px) {
+  .bill-modal-body {
+    grid-template-columns: 1fr;
+  }
+  .bill-modal-sidebar {
+    border-top: 1.5px solid #e2e8f0;
+  }
+  .bill-preview-scroll {
+    max-height: 50vh;
+    border-right: none;
+  }
 }
 
 /* ===== TOAST ===== */

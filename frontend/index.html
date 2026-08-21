@@ -360,15 +360,42 @@
   <div class="modal-overlay" id="billModal" role="dialog" aria-modal="true" aria-labelledby="billModalHeading">
     <div class="modal-glass bill-modal-glass">
       <div class="modal-header">
-        <h2 id="billModalHeading" class="modal-title">Bill Preview</h2>
-        <button class="modal-close-btn" id="billModalClose" aria-label="Close bill preview">✕</button>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="font-size:1.5rem;">🧾</span>
+          <div>
+            <h2 id="billModalHeading" class="modal-title" style="font-size:1.3rem;margin:0;">Bill Preview</h2>
+            <div id="billModalSubtitle" style="font-size:0.8rem;color:var(--text-muted);font-weight:700;">Review receipt before printing</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="btn-print-bill btn-print-bill-header" id="btnHeaderPrintBill" aria-label="Print bill">🖨️ Print Bill</button>
+          <button class="modal-close-btn" id="billModalClose" aria-label="Close bill preview">✕</button>
+        </div>
       </div>
-      <div class="bill-preview-scroll">
-        <div class="bill-paper" id="billPreview" aria-label="Bill preview"></div>
-      </div>
-      <div class="bill-modal-actions">
-        <button class="btn-ghost" id="btnBillClose">← Close</button>
-        <button class="btn-print-bill" id="btnPrintBill">🖨️ Print Bill</button>
+
+      <div class="bill-modal-body">
+        <!-- Scrollable Receipt Preview -->
+        <div class="bill-preview-scroll">
+          <div class="bill-paper" id="billPreview" aria-label="Bill preview"></div>
+        </div>
+
+        <!-- Sticky Right Action Panel -->
+        <div class="bill-modal-sidebar">
+          <div class="bill-summary-card">
+            <div class="bill-summary-title">Print Receipt</div>
+            
+            <button class="btn-print-bill btn-print-bill-lg" id="btnPrintBill" aria-label="Print receipt">
+              <span style="font-size:1.15rem;">🖨️ Print Bill</span>
+              <span style="font-size:0.75rem;opacity:0.9;font-weight:700;">(Thermal 72mm / 3 Inch)</span>
+            </button>
+
+            <div class="bill-info-card" id="billQuickInfo">
+              <!-- Dynamically populated -->
+            </div>
+
+            <button class="btn-ghost" id="btnBillClose" style="width:100%;margin-top:auto;padding:12px;border-radius:var(--r-full);font-weight:800;">← Close Preview</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

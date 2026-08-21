@@ -564,16 +564,21 @@ async function generateBill() {
 //   BILL PREVIEW MODAL
 // ============================================================
 function initBillModal() {
-  const closeBtn = document.getElementById('billModalClose');
-  const btnClose = document.getElementById('btnBillClose');
-  const btnPrint = document.getElementById('btnPrintBill');
-  const modal = document.getElementById('billModal');
+  const closeBtn       = document.getElementById('billModalClose');
+  const btnClose       = document.getElementById('btnBillClose');
+  const btnPrint       = document.getElementById('btnPrintBill');
+  const btnHeaderPrint = document.getElementById('btnHeaderPrintBill');
+  const modal          = document.getElementById('billModal');
 
-  if (closeBtn) closeBtn.addEventListener('click', () => modal && modal.classList.remove('active'));
-  if (btnClose) btnClose.addEventListener('click', () => modal && modal.classList.remove('active'));
-  if (btnPrint) btnPrint.addEventListener('click', () => {
+  const handlePrint = () => {
     if (window._currentBill) printBill(window._currentBill);
-  });
+  };
+
+  if (closeBtn)       closeBtn.addEventListener('click', () => modal && modal.classList.remove('active'));
+  if (btnClose)       btnClose.addEventListener('click', () => modal && modal.classList.remove('active'));
+  if (btnPrint)       btnPrint.addEventListener('click', handlePrint);
+  if (btnHeaderPrint) btnHeaderPrint.addEventListener('click', handlePrint);
+
   if (modal) {
     modal.addEventListener('click', e => {
       if (e.target === e.currentTarget) modal.classList.remove('active');
@@ -586,6 +591,24 @@ function openBillPreview(bill) {
   window._currentBill = bill;
   const container = document.getElementById('billPreview');
   if (container) container.innerHTML = buildBillHTML(bill);
+
+  // Populate Right-Sidebar Quick Info
+  const quickInfo = document.getElementById('billQuickInfo');
+  if (quickInfo) {
+    const itemsCount = Array.isArray(bill.items) ? bill.items.filter(Boolean).length : 0;
+    const totalQty   = Number(bill.totalQty)   || 0;
+    const grandTotal = Number(bill.grandTotal) || 0;
+    const billNo     = bill.billNo || 1;
+    const tableName  = bill.tableName || 'Dine In';
+
+    quickInfo.innerHTML = `
+      <div class="bill-info-row"><span>Bill No.</span><strong>#${billNo}</strong></div>
+      <div class="bill-info-row"><span>Table</span><strong>${tableName}</strong></div>
+      <div class="bill-info-row"><span>Items / Qty</span><strong>${itemsCount} items (${totalQty} pcs)</strong></div>
+      <div class="bill-info-total"><span>Grand Total</span><span>&#8377;${grandTotal}.00</span></div>
+    `;
+  }
+
   const modal = document.getElementById('billModal');
   if (modal) modal.classList.add('active');
 }
@@ -720,6 +743,40 @@ function printBill(bill) {
 <meta charset="UTF-8"/>
 <title>Bill #${billNo} — ${dealerName}</title>
 <style>
+  @page {
+    size: 80mm auto;
+    margin: 0mm !important;
+  }
+  @media print {
+    @page {
+      size: 80mm auto;
+      margin: 0mm !important;
+    }
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100% !important;
+      max-width: 80mm !important;
+      height: max-content !important;
+      min-height: 0 !important;
+      overflow: hidden !important;
+      background: #ffffff !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .receipt-wrapper {
+      width: 100% !important;
+      max-width: 76mm !important;
+      margin: 0 auto !important;
+      padding: 2mm 2mm 0mm 2mm !important;
+      height: auto !important;
+      overflow: hidden !important;
+      page-break-after: avoid !important;
+      page-break-inside: avoid !important;
+      break-after: avoid !important;
+      break-inside: avoid !important;
+    }
+  }
   * { 
     margin: 0; 
     padding: 0; 
@@ -727,32 +784,40 @@ function printBill(bill) {
     -webkit-print-color-adjust: exact; 
     print-color-adjust: exact; 
   }
-  @page {
-    margin: 0;
-    size: auto;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: #ffffff;
+    color: #000000;
   }
   body {
     font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, 'Helvetica Neue', sans-serif;
     font-size: 11.5px;
     font-weight: 600;
     line-height: 1.35;
-    width: 72mm;
-    padding: 3mm 2.5mm;
-    color: #000000;
-    background: #ffffff;
     -webkit-font-smoothing: antialiased;
     text-rendering: geometricPrecision;
   }
+  .receipt-wrapper {
+    width: 100%;
+    max-width: 76mm;
+    margin: 0 auto;
+    padding: 2.5mm 2mm 1mm 2mm;
+    box-sizing: border-box;
+  }
   .c  { text-align: center; }
   .b  { font-weight: 800; }
-  .dsh { border-top: 1.5px dashed #000000; margin: 6px 0; }
-  .sld { border-top: 1.5px solid #000000;  margin: 6px 0; }
+  .dsh { border-top: 1.5px dashed #000000; margin: 5px 0; }
+  .sld { border-top: 1.5px solid #000000;  margin: 5px 0; }
   .row { display: flex; justify-content: space-between; align-items: center; }
   table { width: 100%; border-collapse: collapse; }
   th { 
     font-size: 11px; 
     font-weight: 800; 
-    padding: 3px 0;
+    padding: 2.5px 0;
     border-bottom: 1.5px solid #000000; 
     color: #000000; 
   }
@@ -772,46 +837,48 @@ function printBill(bill) {
 </style>
 </head>
 <body>
-<div class="c b" style="font-size:16px;letter-spacing:.3px;line-height:1.2;text-transform:uppercase;">${dealerName}</div>
-${addrLine1 ? `<div class="c" style="font-size:11px;font-weight:600;margin-top:2px;">${addrLine1}</div>` : ''}
-${addrLine2 ? `<div class="c" style="font-size:11px;font-weight:600;">${addrLine2}</div>` : ''}
-${dealerPhone ? `<div class="c b" style="font-size:12px;margin-top:2px;">Mobile: ${dealerPhone}</div>` : ''}
-<div class="dsh"></div>
-<div class="row" style="font-size:11.5px;font-weight:600;">
-  <span>Date: <strong>${dateStr} ${timeStr}</strong></span>
-  <span>Dine In: <strong>${tableName}</strong></span>
-</div>
-<div style="font-size:11.5px;font-weight:700;margin-top:2px;">Bill No.: <strong style="font-size:13px;">${billNo}</strong></div>
-<div class="dsh"></div>
-<table>
-  <thead>
+<div class="receipt-wrapper">
+  <div class="c b" style="font-size:16px;letter-spacing:.3px;line-height:1.2;text-transform:uppercase;">${dealerName}</div>
+  ${addrLine1 ? `<div class="c" style="font-size:11px;font-weight:600;margin-top:2px;">${addrLine1}</div>` : ''}
+  ${addrLine2 ? `<div class="c" style="font-size:11px;font-weight:600;">${addrLine2}</div>` : ''}
+  ${dealerPhone ? `<div class="c b" style="font-size:12px;margin-top:2px;">Mobile: ${dealerPhone}</div>` : ''}
+  <div class="dsh"></div>
+  <div class="row" style="font-size:11.5px;font-weight:600;">
+    <span>Date: <strong>${dateStr} ${timeStr}</strong></span>
+    <span>Dine In: <strong>${tableName}</strong></span>
+  </div>
+  <div style="font-size:11.5px;font-weight:700;margin-top:2px;">Bill No.: <strong style="font-size:13px;">${billNo}</strong></div>
+  <div class="dsh"></div>
+  <table>
+    <thead>
+      <tr>
+        <th class="th-no">No</th>
+        <th class="th-name">Item</th>
+        <th class="th-qty">Qty</th>
+        <th class="th-price">Price</th>
+        <th class="th-amt">Amt</th>
+      </tr>
+    </thead>
+    <tbody>${itemRows}</tbody>
+  </table>
+  <div class="dsh"></div>
+  <table>
     <tr>
-      <th class="th-no">No</th>
-      <th class="th-name">Item</th>
-      <th class="th-qty">Qty</th>
-      <th class="th-price">Price</th>
-      <th class="th-amt">Amt</th>
+      <td style="font-size:11.5px;font-weight:600;">Total Qty: <strong style="font-weight:800;">${totalQty}</strong></td>
+      <td style="text-align:right;font-size:11.5px;font-weight:600;">Sub Total</td>
+      <td style="text-align:right;font-size:11.5px;width:58px;"><strong style="font-weight:800;">&#8377;${subtotal.toFixed(2)}</strong></td>
     </tr>
-  </thead>
-  <tbody>${itemRows}</tbody>
-</table>
-<div class="dsh"></div>
-<table>
-  <tr>
-    <td style="font-size:11.5px;font-weight:600;">Total Qty: <strong style="font-weight:800;">${totalQty}</strong></td>
-    <td style="text-align:right;font-size:11.5px;font-weight:600;">Sub Total</td>
-    <td style="text-align:right;font-size:11.5px;width:58px;"><strong style="font-weight:800;">&#8377;${subtotal.toFixed(2)}</strong></td>
-  </tr>
-  ${roundOffRow}
-</table>
-<div class="sld"></div>
-<div class="row grand-row">
-  <span>Grand Total</span>
-  <span>&#8377;${grandTotal}.00</span>
+    ${roundOffRow}
+  </table>
+  <div class="sld"></div>
+  <div class="row grand-row">
+    <span>Grand Total</span>
+    <span>&#8377;${grandTotal}.00</span>
+  </div>
+  <div class="dsh"></div>
+  ${fssai ? `<div class="c" style="font-size:11px;font-weight:700;">FSSAI Lic No.: ${fssai}</div>` : ''}
+  <div class="c b" style="font-size:12px;margin-top:4px;letter-spacing:0.3px;">Thanks &amp; Visit Us Again!!!</div>
 </div>
-<div class="dsh"></div>
-${fssai ? `<div class="c" style="font-size:11px;font-weight:700;">FSSAI Lic No.: ${fssai}</div>` : ''}
-<div class="c b" style="font-size:12px;margin-top:4px;letter-spacing:0.3px;">Thanks &amp; Visit Us Again!!!</div>
 </body>
 </html>`;
 

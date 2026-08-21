@@ -41,9 +41,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initDocModal();
   populateDealerInfo();   // Populate dynamic user/dealer info from session
 
-  // Initial data load
-  loadTables().then(() => loadActiveOrders());
-  loadDishes();
+  // Initial parallel data load
+  Promise.all([
+    loadTables(),
+    loadActiveOrders(),
+    loadDishes()
+  ]).catch(err => console.error('Initial data load error:', err));
 });
 
 // ============================================================
@@ -120,7 +123,7 @@ function switchTab(tab) {
   document.querySelectorAll('.tab-content').forEach(s => {
     s.classList.toggle('active', s.id === `section-${tab}`);
   });
-  if (tab === 'billing') { loadTables().then(() => loadActiveOrders()); }
+  if (tab === 'billing') { Promise.all([loadTables(), loadActiveOrders()]); }
   if (tab === 'dishes') { loadDishes(); }
   if (tab === 'settings') { loadTablesList(); }
 }

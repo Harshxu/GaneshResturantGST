@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "regions": ["bom1"],
   "rewrites": [
     {
       "source": "/api/:path*",
@@ -8,6 +9,17 @@
     {
       "source": "/(.*)",
       "destination": "/frontend/$1"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.(png|jpg|jpeg|svg|css|js|ico)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
     }
   ]
 }

@@ -25,7 +25,7 @@ router.get('/', async (req, res) => {
       query.date = { $gte: fromDate, $lte: toDate };
     }
 
-    const records = await Record.find(query).sort({ date: -1 });
+    const records = await Record.find(query).sort({ date: -1 }).lean();
     res.json(records);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -35,7 +35,7 @@ router.get('/', async (req, res) => {
 // GET single record by ID
 router.get('/:id', async (req, res) => {
   try {
-    const record = await Record.findById(req.params.id);
+    const record = await Record.findById(req.params.id).lean();
     if (!record) return res.status(404).json({ error: 'Record not found' });
     res.json(record);
   } catch (err) {

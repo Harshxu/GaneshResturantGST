@@ -49,7 +49,7 @@ router.get('/subscription/check', async (req, res) => {
 // GET all active orders (for billing tab overview)
 router.get('/', async (req, res) => {
   try {
-    const orders = await ActiveOrder.find();
+    const orders = await ActiveOrder.find().lean();
     res.json(orders);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -59,7 +59,7 @@ router.get('/', async (req, res) => {
 // GET order for a specific table
 router.get('/:tableId', async (req, res) => {
   try {
-    const order = await ActiveOrder.findOne({ tableId: req.params.tableId });
+    const order = await ActiveOrder.findOne({ tableId: req.params.tableId }).lean();
     res.json(order || null);
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
       query = { active: true, $or: [{ dealerid: dealerid.trim() }, { dealerid: '' }, { dealerid: { $exists: false } }] };
     }
 
-    const dishes = await Dish.find(query).sort({ category: 1, name: 1 });
+    const dishes = await Dish.find(query).sort({ category: 1, name: 1 }).lean();
     res.json(dishes);
   } catch (err) {
     res.status(500).json({ error: err.message });

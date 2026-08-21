@@ -10,14 +10,14 @@ router.get('/', async (req, res) => {
     
     if (dealerid && dealerid.trim()) {
       // Find mapped tables for this dealer
-      const mappings = await DealerTableMapping.find({ dealerid: dealerid.trim(), active: true }).sort({ name: 1 });
+      const mappings = await DealerTableMapping.find({ dealerid: dealerid.trim(), active: true }).sort({ name: 1 }).lean();
       if (mappings && mappings.length > 0) {
         return res.json(mappings);
       }
     }
     
     // Fallback or general query
-    const tables = await Table.find({ active: true }).sort({ name: 1 });
+    const tables = await Table.find({ active: true }).sort({ name: 1 }).lean();
     res.json(tables);
   } catch (err) {
     res.status(500).json({ error: err.message });

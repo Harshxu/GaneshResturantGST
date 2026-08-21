@@ -16,7 +16,7 @@ if (!cached) {
 }
 
 const connectDB = async () => {
-  if (cached.conn) {
+  if (cached.conn && mongoose.connection.readyState === 1) {
     return cached.conn;
   }
 
@@ -24,8 +24,10 @@ const connectDB = async () => {
     const opts = {
       bufferCommands: false,
       maxPoolSize: 10,
+      minPoolSize: 1,
       serverSelectionTimeoutMS: 5000,
-      socketTimeoutMS: 45000,
+      socketTimeoutMS: 30000,
+      family: 4, // Force IPv4 to eliminate DNS resolution delay on serverless
     };
 
     cached.promise = mongoose.connect(MONGODB_URI, opts).then((mongooseInstance) => {
@@ -46,3 +48,4 @@ const connectDB = async () => {
 };
 
 module.exports = connectDB;
+

@@ -949,7 +949,6 @@ function renderDishList() {
               <div>
                 <div class="dish-item-name">${d.name || ''}</div>
                 <div class="dish-item-price">₹${d.price || 0}</div>
-                ${d.dealerid ? `<div style="font-size:0.7rem;color:var(--text-40);margin-top:2px;">Dealer: ${d.dealerid}</div>` : '<div style="font-size:0.7rem;color:#f59e0b;margin-top:2px;">⚠️ Unassigned</div>'}
               </div>
               <div class="dish-item-actions">
                 <button class="btn-icon" 
